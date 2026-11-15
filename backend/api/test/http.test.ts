@@ -9,6 +9,7 @@ import type { Banco } from '../src/infra/banco'
 import { carregarDemonstracao } from '../src/infra/cargaDemonstracao'
 import { FonteFotoNenhuma } from '../src/identidade/fontesFoto'
 import { gerarHashSenha } from '../src/seguranca/senha'
+import { LoginRecusado } from '../src/identidade/servicoLogin'
 import { configTeste } from './apoio'
 import { bancoLimpo, temBanco } from './banco'
 
@@ -57,6 +58,22 @@ describe.skipIf(!temBanco)('API HTTP', () => {
     expect(String(certo.headers['set-cookie'])).toMatch(/emon_sessao=.*HttpOnly/)
     const { rows } = await banco.pool.query(`SELECT resultado FROM auditoria WHERE acao = 'login.emergencia' ORDER BY id`)
     expect(rows.map((r) => r.resultado)).toEqual(['negado', 'excecao'])
+  })
+
+  it('tela de entrada (V26): modo informa ambiente de teste e endereço oficial; recusa pelo cadastro vai para "Acesso não autorizado"', async () => {
+    const modo = (await app.inject({ url: '/api/v1/autenticacao/modo' })).json()
+    expect(modo).toMatchObject({ homologacao: true, endereco: 'monitoramento.teste' })
+    deps.login.concluirEntra = async () => {
+      throw new LoginRecusado('Sua conta não está cadastrada no Monitoramento.', 'nao_cadastrado', 403)
+    }
+    const r = await app.inject({ url: '/oauth/oidc/callback?code=abc&state=x', headers: { 'x-correlation-id': 'a1b2c3d4-0000-4000-8000-000000000001' } })
+    expect(r.statusCode).toBe(302)
+    expect(r.headers.location).toBe('/acesso-negado?motivo=nao_cadastrado&atendimento=a1b2c3d4-0000-4000-8000-000000000001')
+    // Outros motivos continuam na tela de entrada, por código fixo.
+    deps.login.concluirEntra = async () => {
+      throw new LoginRecusado('A Microsoft não respondeu.', 'entra_indisponivel', 503)
+    }
+    expect((await app.inject({ url: '/oauth/oidc/callback?code=abc&state=x' })).headers.location).toBe('/login?erro=entra_indisponivel')
   })
 
   it('leitor lê, mas não altera — e a negativa fica na auditoria', async () => {

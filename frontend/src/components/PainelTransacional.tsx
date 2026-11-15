@@ -3,7 +3,7 @@ import { ptBR } from 'date-fns/locale'
 import { format } from 'date-fns'
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { consultas } from '../consultas'
-import { ErroCarga } from './ui/EstadoCarga'
+import { Carregando, ErroCarga } from './ui/EstadoCarga'
 import { gravidadeCor } from '../theme/colors'
 import { formatarMoeda, formatarMoedaCompacta } from '../utils/formatters'
 import { GravidadeBadge } from './ui/Badges'
@@ -59,7 +59,7 @@ export default function PainelTransacional({ clienteId }: { clienteId: string })
   const analise = q.data
 
   if (q.isError) return <ErroCarga titulo="Não foi possível carregar a análise transacional." erro={q.error} aoTentarDeNovo={() => void q.refetch()} />
-  if (analise === undefined) return <p className="text-xs text-[color:var(--cor-texto-secundario)]">Carregando análise transacional…</p>
+  if (analise === undefined) return <Carregando texto="Carregando análise transacional…" forma="painel" linhas={4} />
   if (analise === null) return <p className="text-xs text-[color:var(--cor-texto-secundario)]">Sem movimento de conta registrado para este cliente.</p>
 
   const dadosGrafico = analise.meses.map((m) => ({
@@ -99,7 +99,7 @@ export default function PainelTransacional({ clienteId }: { clienteId: string })
           <Legend wrapperStyle={{ fontSize: 11 }} />
           <Bar yAxisId="valores" dataKey="entradas" name="Entradas" fill="var(--cor-acao)" radius={[2, 2, 0, 0]} />
           <Bar yAxisId="valores" dataKey="saidas" name="Saídas" fill="var(--cor-critico)" radius={[2, 2, 0, 0]} />
-          <Line yAxisId="qtd" type="monotone" dataKey="qtdTransacoes" name="Transações/mês" stroke="var(--cor-acento-escuro)" strokeWidth={2} dot={{ r: 3 }} />
+          <Line yAxisId="qtd" type="monotone" dataKey="qtdTransacoes" name="Transações/mês" stroke="var(--info)" strokeWidth={2} dot={{ r: 3 }} />
         </ComposedChart>
       </ResponsiveContainer>
 
@@ -122,7 +122,7 @@ export default function PainelTransacional({ clienteId }: { clienteId: string })
             Cruzamento com a carteira (risco, liquidação e vencido)
           </p>
           {analise.cruzamentos.map((c) => (
-            <div key={c.titulo} className="border-l-2 p-2" style={{ borderColor: gravidadeCor[c.gravidade].texto, backgroundColor: gravidadeCor[c.gravidade].fundo }}>
+            <div key={c.titulo} className="rounded-[var(--raio-cartao)] border p-2" style={{ borderColor: `color-mix(in srgb, ${gravidadeCor[c.gravidade].texto} 60%, transparent)`, backgroundColor: gravidadeCor[c.gravidade].fundo }}>
               <p className="text-[11.5px] font-semibold" style={{ color: gravidadeCor[c.gravidade].texto }}>
                 {c.titulo}
               </p>

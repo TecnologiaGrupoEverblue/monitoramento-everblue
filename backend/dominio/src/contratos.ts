@@ -49,7 +49,14 @@ export interface SessaoUsuario {
 
 export interface ModoAutenticacao {
   entraDisponivel: boolean
+  /** Ambiente de teste (homologação/desenvolvimento): a tela de login mostra o selo. */
+  homologacao: boolean
+  /** Endereço oficial do sistema (de URL_PUBLICA), para o lembrete de segurança. */
+  endereco: string
 }
+
+/** Recusa de acesso pelo cadastro: vai para "Acesso não autorizado" (código fixo na URL). */
+export const MOTIVOS_ACESSO_NEGADO = ['sem_acesso', 'nao_cadastrado', 'inativo'] as const
 
 // ------------------------------------------------------------------ dashboard
 

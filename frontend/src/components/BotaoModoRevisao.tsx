@@ -28,7 +28,7 @@ export default function BotaoModoRevisao({
       <button
         onClick={() => setAberto(true)}
         disabled={clientes.length === 0}
-        className="botao-primario"
+        className="botao botao-primario"
       >
         Iniciar Revisão do Comitê →
       </button>

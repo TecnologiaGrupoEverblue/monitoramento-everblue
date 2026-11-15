@@ -1,8 +1,9 @@
-import { useMemo } from 'react'
+import { useId, useMemo } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { consultas } from '../consultas'
 import { Portal } from './ui/Portal'
-import { faixasVencimentario, type DadoVisualChecklist, type FaixaVencimentario } from '@monitoramento/dominio'
+import { useDialogo } from './ui/useDialogo'
+import { ehVencimentarioNovo, faixasVencimentario, formatarMoedaCentavos, type DadoVisualChecklist, type FaixaVencimentario } from '@monitoramento/dominio'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { BitfinEvento, ChaveItemChecklist, DetalheBitfinDoCliente, Juridico, PlanoAcao, SnapshotSemanal } from '../models/types'
@@ -10,6 +11,7 @@ import { graficoPaleta } from '../theme/colors'
 import { formatarData, formatarDataHora, formatarDias, formatarMoeda, formatarPercentual } from '../utils/formatters'
 import PainelTransacional from './PainelTransacional'
 import { GravidadeBadge, StatusPlanoBadge } from './ui/Badges'
+import { Carregando } from './ui/EstadoCarga'
 
 type Formato = 'moeda' | 'percentual' | 'dias' | 'numero'
 
@@ -103,7 +105,7 @@ function ListaEventosBitfin({ bitfin }: { bitfin: DetalheBitfinDoCliente | null 
                 </p>
               ) : (
                 e.ocorrencias.map((o, i) => (
-                  <div key={i} className="mt-1 border-l-2 pl-2 text-xs" style={{ borderColor: 'var(--cor-borda-forte)' }}>
+                  <div key={i} className="mt-1 rounded-[var(--raio-campo)] border p-2 text-xs" style={{ borderColor: 'var(--linha)' }}>
                     <p className="text-[11px]" style={{ color: 'var(--cor-texto-secundario)' }}>
                       {quando(o.data)} · {o.autor ?? 'Bitfin (automático)'}
                     </p>
@@ -126,7 +128,7 @@ function TabelaManifesto({ dado }: { dado: Extract<DadoVisualChecklist, { tipo: 
   const problema = new Set(dado.tipos.map((t) => t.chave))
   return (
     <div className="mb-3 overflow-x-auto">
-      <table className="w-full min-w-[340px] text-sm">
+      <table className="tabela w-full min-w-[340px] text-sm">
         <thead className="text-[11px]" style={{ color: 'var(--cor-texto-secundario)' }}>
           <tr>
             <th className="py-1 text-left">Categoria</th>
@@ -162,27 +164,39 @@ function TabelaManifesto({ dado }: { dado: Extract<DadoVisualChecklist, { tipo: 
 }
 
 /** Vencimentário (aging) do Bitfin: a vencer e vencido por faixa, da foto. */
+/** Vencimentário como a tela do Bitfin ("Períodos"): valor da faixa e, menor,
+ * o acumulado; a vencer da mais curta à mais longa e vencido do mais recente
+ * ao mais antigo. Só aparece quando os títulos fecham com a posição (1.5.1). */
 function VencimentarioBitfin({ bitfin }: { bitfin: DetalheBitfinDoCliente | null }) {
-  if (!bitfin) return <p className="py-4 text-sm" style={{ color: 'var(--cor-atencao)' }}>Sem foto do Bitfin para este cliente: vencimentário não conferido.</p>
+  const aviso = (texto: string) => <p className="py-4 text-sm" style={{ color: 'var(--cor-atencao)' }}>{texto}</p>
+  if (!bitfin) return aviso('Sem foto do Bitfin para este cliente: vencimentário não conferido.')
   const aging = bitfin.detalhe.aging
-  if (!aging) return <p className="py-4 text-sm" style={{ color: 'var(--cor-atencao)' }}>O Bitfin não trouxe o vencimentário deste cliente na foto de {formatarDataHora(bitfin.tiradaEm)}.</p>
+  if (!aging) return aviso(`O Bitfin não trouxe o vencimentário deste cliente na foto de ${formatarDataHora(bitfin.tiradaEm)}.`)
+  if (!ehVencimentarioNovo(aging)) return aviso('Esta foto é anterior à correção do vencimentário (a fonte antiga não batia com a tela do Bitfin). Tire uma nova foto do Bitfin para ver as faixas.')
+  if (!aging.confere)
+    return aviso(
+      `Vencimentário não conferido: os títulos em aberto somam ${formatarMoedaCentavos(aging.total)} (vencido ${formatarMoedaCentavos(aging.vencidoTotal)}) e a posição do Bitfin ${formatarMoedaCentavos(aging.riscoPosicao)} (vencido ${formatarMoedaCentavos(aging.vencidoPosicao)}). Os valores não são mostrados até fecharem.`,
+    )
   const faixas = faixasVencimentario(aging)
-  const total = faixas.reduce((t, f) => t + f.valor, 0)
-  const grupo = (g: FaixaVencimentario['grupo'], titulo: string) => {
-    const linhas = faixas.filter((f) => f.grupo === g)
-    const soma = linhas.reduce((t, f) => t + f.valor, 0)
+  const grupo = (g: FaixaVencimentario['grupo'], titulo: string, soma: number) => {
+    let acumulado = 0
+    const linhas = faixas.filter((f) => f.grupo === g).map((f) => ({ ...f, acumulado: (acumulado += f.valor) }))
     return (
       <tbody>
         <tr className="border-t" style={{ borderColor: 'var(--cor-borda-forte)' }}>
           <th className="py-1.5 text-left font-semibold">{titulo}</th>
-          <th className="numeros-tabulares py-1.5 text-right font-semibold">{formatarMoeda(soma)}</th>
-          <th className="numeros-tabulares py-1.5 text-right font-semibold">{total > 0 ? formatarPercentual((soma / total) * 100) : '—'}</th>
+          <th className="numeros-tabulares py-1.5 text-right font-semibold">{formatarMoedaCentavos(soma)}</th>
+          <th className="numeros-tabulares hidden py-1.5 text-right font-semibold sm:table-cell" />
+          <th className="numeros-tabulares py-1.5 text-right font-semibold">{aging.total > 0 ? formatarPercentual((soma / aging.total) * 100) : '—'}</th>
         </tr>
         {linhas.map((f) => (
           <tr key={f.faixa} className="border-t" style={{ borderColor: 'var(--cor-borda)', color: f.valor > 0 && f.grupo === 'VENCIDO' ? (f.acima90 ? 'var(--cor-critico)' : 'var(--cor-atencao)') : undefined }}>
-            <td className="py-1 pl-3">{f.faixa}</td>
-            <td className="numeros-tabulares py-1 text-right">{f.valor > 0 ? formatarMoeda(f.valor) : '—'}</td>
-            <td className="numeros-tabulares py-1 text-right">{f.valor > 0 && total > 0 ? formatarPercentual((f.valor / total) * 100) : '—'}</td>
+            <td className="py-1 pl-3">{f.faixa.charAt(0).toUpperCase() + f.faixa.slice(1)}</td>
+            <td className="numeros-tabulares py-1 text-right">{f.valor > 0 ? formatarMoedaCentavos(f.valor) : '—'}</td>
+            <td className="numeros-tabulares hidden py-1 text-right text-[11px] sm:table-cell" style={{ color: 'var(--cor-texto-secundario)' }}>
+              {f.acumulado > 0 ? formatarMoedaCentavos(f.acumulado) : '—'}
+            </td>
+            <td className="numeros-tabulares py-1 text-right">{f.valor > 0 && aging.total > 0 ? formatarPercentual((f.valor / aging.total) * 100) : '—'}</td>
           </tr>
         ))}
       </tbody>
@@ -191,18 +205,19 @@ function VencimentarioBitfin({ bitfin }: { bitfin: DetalheBitfinDoCliente | null
   return (
     <div className="mb-3 overflow-x-auto">
       <p className="mb-1 text-[11px]" style={{ color: 'var(--cor-texto-secundario)' }}>
-        Vencimentário do Bitfin (foto de {formatarDataHora(bitfin.tiradaEm)}) · total {formatarMoeda(total)}
+        Vencimentário do Bitfin (foto de {formatarDataHora(bitfin.tiradaEm)}) · vencido {formatarMoedaCentavos(aging.vencidoTotal)} · a vencer {formatarMoedaCentavos(aging.aVencer)} · total {formatarMoedaCentavos(aging.total)} — confere com o risco da posição
       </p>
-      <table className="w-full min-w-[320px] text-sm">
+      <table className="tabela w-full min-w-[300px] text-sm">
         <thead className="text-[11px]" style={{ color: 'var(--cor-texto-secundario)' }}>
           <tr>
-            <th className="py-1 text-left">Faixa</th>
+            <th className="py-1 text-left">Período</th>
             <th className="py-1 text-right">Valor</th>
+            <th className="hidden py-1 text-right sm:table-cell">Acumulado</th>
             <th className="py-1 text-right">% do total</th>
           </tr>
         </thead>
-        {grupo('A_VENCER', 'A vencer')}
-        {grupo('VENCIDO', 'Vencido')}
+        {grupo('A_VENCER', 'A vencer', aging.aVencer)}
+        {grupo('VENCIDO', 'Vencido', aging.vencidoTotal)}
       </table>
     </div>
   )
@@ -218,7 +233,7 @@ function LimiteBitfin({ bitfin }: { bitfin: DetalheBitfinDoCliente | null }) {
         {l.origem === 'PROPOSTA' ? ` · proposta ${l.propostaId}${l.validade ? `, validade ${formatarData(l.validade)}` : ''}` : l.origem === 'PRODUTOS' ? ' · soma dos limites por produto (sem proposta vigente)' : ' · sem limite cadastrado'}
       </p>
       {l.porProduto.length > 0 && (
-        <table className="w-full min-w-[420px] text-sm">
+        <table className="tabela w-full min-w-[420px] text-sm">
           <thead className="text-[11px]" style={{ color: 'var(--cor-texto-secundario)' }}>
             <tr>
               <th className="py-1 text-left">Produto</th>
@@ -321,6 +336,8 @@ export default function DetalheItemChecklist({
 }) {
   const navigate = useNavigate()
   const local = useLocation()
+  const caixa = useDialogo<HTMLDivElement>(aoFechar)
+  const idTitulo = useId()
   const usaBitfin = item === 'EVENTOS' || item === 'LIMITE_CONSUMIDO' || item === 'AGING_CARTEIRA'
   const bitfinQ = useQuery({ ...consultas.bitfinDoCliente(clienteId, semanaRef ?? undefined), enabled: usaBitfin })
   // Falha da leitura do Bitfin aparece como indisponível (null), nunca como "sem eventos".
@@ -336,11 +353,11 @@ export default function DetalheItemChecklist({
   const carregando = !serie || !alertas || !planos
 
   function conteudo() {
-    if (carregando) return <p className="py-8 text-center text-sm text-[color:var(--cor-texto-secundario)]">Carregando…</p>
+    if (carregando) return <Carregando forma="painel" linhas={5} className="py-4" />
 
     if (item === 'DADOS_TRANSACIONAIS_CONTA_MOVIMENTO') return <PainelTransacional clienteId={clienteId} />
 
-    if (item === 'EVENTOS') return bitfin === undefined ? <p className="py-8 text-center text-sm text-[color:var(--cor-texto-secundario)]">Carregando…</p> : <ListaEventosBitfin bitfin={bitfin} />
+    if (item === 'EVENTOS') return bitfin === undefined ? <Carregando forma="painel" linhas={5} className="py-4" /> : <ListaEventosBitfin bitfin={bitfin} />
     if (item === 'LIMITE_CONSUMIDO')
       return (
         <>
@@ -350,7 +367,7 @@ export default function DetalheItemChecklist({
       )
 
     if (item === 'AGING_CARTEIRA')
-      return bitfin === undefined ? <p className="py-8 text-center text-sm text-[color:var(--cor-texto-secundario)]">Carregando…</p> : <VencimentarioBitfin bitfin={bitfin} />
+      return bitfin === undefined ? <Carregando forma="painel" linhas={5} className="py-4" /> : <VencimentarioBitfin bitfin={bitfin} />
 
     if (item === 'PLANO_ACAO_NOVA_DECISAO') return <ListaPlanos planos={planos!} />
 
@@ -385,15 +402,24 @@ export default function DetalheItemChecklist({
   return (
     <Portal>
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onClick={aoFechar}>
-      <div className="flex max-h-[85vh] w-full max-w-3xl flex-col border bg-[var(--cor-superficie-solida)]" style={{ borderColor: 'var(--cor-borda-forte)' }} onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={caixa}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={idTitulo}
+        tabIndex={-1}
+        className="flex max-h-[85vh] w-full max-w-3xl flex-col border bg-[var(--cor-superficie-solida)] outline-none"
+        style={{ borderColor: 'var(--cor-borda-forte)' }}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between border-b p-4" style={{ borderColor: 'var(--cor-borda)' }}>
           <div className="flex items-center gap-2">
-            <h2 className="fonte-editorial text-lg font-semibold" style={{ color: 'var(--cor-primaria)' }}>
+            <h2 id={idTitulo} className="fonte-editorial text-lg font-semibold" style={{ color: 'var(--cor-primaria)' }}>
               {label}
             </h2>
             <GravidadeBadge gravidade={gravidade} />
           </div>
-          <button onClick={aoFechar} className="px-2 py-1 text-sm hover:bg-[var(--cor-fundo-recuado)]" aria-label="Fechar">
+          <button type="button" onClick={aoFechar} className="flex h-11 w-11 items-center justify-center rounded-[var(--raio-campo)] text-sm hover:bg-white/10" aria-label="Fechar">
             ✕
           </button>
         </div>
@@ -411,8 +437,7 @@ export default function DetalheItemChecklist({
                 aoFechar()
                 navigate(`/clientes/${clienteId}`)
               }}
-              className="mt-4 min-h-[40px] text-xs font-medium underline"
-              style={{ color: 'var(--cor-destaque)' }}
+              className="botao botao-secundario mt-4"
             >
               Ver ficha completa do cliente →
             </button>

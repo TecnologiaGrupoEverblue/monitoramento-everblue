@@ -31,7 +31,7 @@ export function BotaoExportar({ chave, filtros, rotulo = 'Exportar CSV' }: { cha
 
   return (
     <span className="flex flex-col items-start gap-1 sm:items-end">
-      <button type="button" className="botao-secundario min-h-11" disabled={estado === 'gerando'} onClick={exportar}>
+      <button type="button" className="botao botao-secundario min-h-11" disabled={estado === 'gerando'} onClick={exportar}>
         <FileDown className="h-4 w-4" /> {estado === 'gerando' ? 'Gerando…' : rotulo}
       </button>
       {(estado === 'ok' || estado === 'erro') && (

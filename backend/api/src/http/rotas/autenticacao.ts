@@ -4,7 +4,7 @@
  * link a partir de lugar nenhum, com limite de tentativas e auditoria
  * `excecao` — mesmo desenho da IA Everblue.
  */
-import { esquemaLoginEmergencia, type SessaoUsuario } from '@monitoramento/dominio'
+import { esquemaLoginEmergencia, type SessaoUsuario, MOTIVOS_ACESSO_NEGADO } from '@monitoramento/dominio'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { Dependencias } from '../../composicao'
 import { COOKIE_ESTADO_OIDC, VALIDADE_ESTADO_S, type EstadoOidc } from '../../identidade/entra'
@@ -39,7 +39,8 @@ export async function rotasAutenticacao(app: FastifyInstance, deps: Dependencias
     reply.clearCookie(COOKIE_RENOVACAO, { path: '/' })
   }
 
-  app.get('/api/v1/autenticacao/modo', async () => ({ entraDisponivel: deps.entra.configurado }))
+  const endereco = new URL(deps.cfg.urlPublica).host
+  app.get('/api/v1/autenticacao/modo', async () => ({ entraDisponivel: deps.entra.configurado, homologacao: deps.cfg.ambiente !== 'producao', endereco }))
 
   app.get('/entrar/entra', async (request, reply) => {
     const { destino } = request.query as { destino?: string }
@@ -65,6 +66,11 @@ export async function rotasAutenticacao(app: FastifyInstance, deps: Dependencias
       return reply.redirect(destinoSeguro(estado?.destino), 302)
     } catch (erro) {
       const codigo = erro instanceof LoginRecusado && CODIGOS_CONHECIDOS.has(erro.codigo) ? erro.codigo : 'recusado'
+      // Recusa pelo cadastro: tela "Acesso não autorizado" com o motivo (código
+      // fixo) e o código de atendimento (a correlação gravada na auditoria).
+      if ((MOTIVOS_ACESSO_NEGADO as readonly string[]).includes(codigo)) {
+        return reply.redirect(`/acesso-negado?motivo=${codigo}&atendimento=${encodeURIComponent(String(request.id).slice(0, 64))}`, 302)
+      }
       return reply.redirect(`/login?erro=${codigo}`, 302)
     }
   }

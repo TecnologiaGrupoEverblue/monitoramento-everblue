@@ -28,3 +28,8 @@ infrastructure/windows
 *.dump
 *.tar.gz
 *.zip
+
+# Testes E2E: sessão local e relatórios
+frontend/e2e/.sessao
+frontend/test-results
+frontend/playwright-report

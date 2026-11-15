@@ -47,30 +47,11 @@ const DIAS_LONGOS = [
   "sábado",
 ];
 
-const ROTULO_STATUS: Record<
-  ExecucaoFoto["status"],
-  { texto: string; cor: string; fundo: string }
-> = {
-  EXECUTANDO: {
-    texto: "Em andamento",
-    cor: "var(--cor-destaque)",
-    fundo: "var(--cor-fundo-recuado)",
-  },
-  CONCLUIDA: {
-    texto: "Concluída",
-    cor: "var(--cor-normal)",
-    fundo: "var(--cor-normal-fundo)",
-  },
-  RECUSADA: {
-    texto: "Recusada",
-    cor: "var(--cor-atencao)",
-    fundo: "var(--cor-atencao-fundo)",
-  },
-  FALHOU: {
-    texto: "Falhou",
-    cor: "var(--cor-critico)",
-    fundo: "var(--cor-critico-fundo)",
-  },
+const ROTULO_STATUS: Record<ExecucaoFoto["status"], { texto: string; selo: "info" | "sucesso" | "alerta" | "erro" }> = {
+  EXECUTANDO: { texto: "Em andamento", selo: "info" },
+  CONCLUIDA: { texto: "Concluída", selo: "sucesso" },
+  RECUSADA: { texto: "Recusada", selo: "alerta" },
+  FALHOU: { texto: "Falhou", selo: "erro" },
 };
 const ROTULO_POSICAO: Record<string, string> = {
   GRAVADA: "Posição do comitê gravada",
@@ -113,14 +94,7 @@ const duracao = (e: ExecucaoFoto) => {
 
 function EtiquetaStatus({ status }: { status: ExecucaoFoto["status"] }) {
   const r = ROTULO_STATUS[status];
-  return (
-    <span
-      className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap"
-      style={{ color: r.cor, backgroundColor: r.fundo }}
-    >
-      {r.texto}
-    </span>
-  );
+  return <span className={`selo selo-${r.selo}`}>{r.texto}</span>;
 }
 
 function Aviso({
@@ -131,15 +105,8 @@ function Aviso({
   children: React.ReactNode;
 }) {
   return (
-    <div
-      className="border-l-2 p-2.5 text-sm"
-      style={{
-        borderColor: `var(--cor-${tipo})`,
-        backgroundColor: `var(--cor-${tipo}-fundo)`,
-        color: "var(--cor-texto-primario)",
-      }}
-    >
-      {children}
+    <div className={`aviso ${tipo === "critico" ? "aviso-erro" : tipo === "atencao" ? "aviso-alerta" : "aviso-sucesso"}`}>
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }
@@ -220,7 +187,7 @@ export default function FotoBitfin() {
       />
     );
   }
-  if (!situacao) return <Carregando />;
+  if (!situacao) return <Carregando forma="tela" />;
 
   const ultimaConcluida = situacao.ultimaConcluida;
   const podeTirar = pode("analista") && situacao.configurado && !emAndamento;
@@ -290,7 +257,7 @@ export default function FotoBitfin() {
             >
               <input
                 type="checkbox"
-                className="mt-1 h-4 w-4"
+                className="mt-1 h-4 w-4 shrink-0"
                 {...formTirar.register("gravarPosicao")}
                 disabled={!podeTirar}
               />
@@ -313,7 +280,7 @@ export default function FotoBitfin() {
             </label>
             <div className="flex flex-wrap items-center gap-3">
               <button
-                className="botao-primario inline-flex items-center gap-2"
+                className="botao botao-primario inline-flex items-center gap-2"
                 onClick={() => void tirar()}
                 disabled={!podeTirar || enviando}
               >
@@ -326,7 +293,7 @@ export default function FotoBitfin() {
               </button>
               {pode("admin") && (
                 <button
-                  className="botao-secundario inline-flex items-center gap-2"
+                  className="botao botao-secundario inline-flex items-center gap-2"
                   onClick={() => testar.mutate()}
                   disabled={!situacao.configurado || testar.isPending}
                 >
@@ -409,7 +376,7 @@ export default function FotoBitfin() {
             linhas={execucoes}
             chave={(e) => e.id}
             aoClicar={(e) => setEscolhida(e.id)}
-            estiloLinha={(e) => (selecionada === e.id ? { backgroundColor: "var(--cor-fundo-recuado)", boxShadow: "inset 3px 0 0 var(--cor-destaque)" } : undefined)}
+            estiloLinha={(e) => (selecionada === e.id ? { outline: "1px solid var(--ouro-borda)", outlineOffset: -1, backgroundColor: "var(--ouro-fundo)" } : undefined)}
             colunas={[
               { chave: "inicio", titulo: "Início", principal: true, classe: "numeros-tabulares whitespace-nowrap", render: (e) => dataHora(e.iniciadoEm) },
               { chave: "situacao", titulo: "Situação", render: (e) => <EtiquetaStatus status={e.status} /> },
@@ -445,7 +412,7 @@ export default function FotoBitfin() {
 function Fato({ titulo, valor }: { titulo: string; valor: string }) {
   return (
     <div
-      className="rounded-lg border px-3 py-2"
+      className="rounded-[var(--raio-campo)] border px-3 py-2"
       style={{ borderColor: "var(--cor-borda)" }}
     >
       <p
@@ -570,7 +537,7 @@ function PainelAgendador({
                 <button
                   key={d}
                   type="button"
-                  className={`${dias.includes(d) ? "botao-primario" : "botao-secundario"} min-h-[40px] min-w-[44px] px-2 text-xs`}
+                  className={`aba min-h-[var(--alvo-toque)] min-w-[44px] text-center ${dias.includes(d) ? "selecionado" : ""}`}
                   aria-pressed={dias.includes(d)}
                   onClick={() => alternarDia(d)}
                   disabled={
@@ -623,7 +590,7 @@ function PainelAgendador({
         {podeEditar ? (
           <div className="flex items-center gap-3">
             <button
-              className="botao-primario"
+              className="botao botao-primario"
               onClick={() => void salvar()}
               disabled={!formState.isDirty || gravar.isPending}
             >
@@ -678,7 +645,7 @@ function DetalheExecucao({ id }: { id: string }) {
         <ErroCarga erro={q.error} aoTentarDeNovo={() => void q.refetch()} />
       </Painel>
     );
-  if (!dados) return <Carregando />;
+  if (!dados) return <Carregando forma="painel" linhas={6} />;
   const { foto, anterior, clientes } = dados;
   const termo = filtro.trim().toLowerCase();
   const visiveis = termo
@@ -747,7 +714,7 @@ function DetalheExecucao({ id }: { id: string }) {
         )}
         {foto.divergencias.length > 0 && (
           <details
-            className="rounded-lg border p-2 text-sm"
+            className="rounded-[var(--raio-campo)] border p-2 text-sm"
             style={{ borderColor: "var(--cor-borda)" }}
           >
             <summary

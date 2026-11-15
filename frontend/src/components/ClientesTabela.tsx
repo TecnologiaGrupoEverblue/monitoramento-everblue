@@ -35,10 +35,11 @@ export default function ClientesTabela({
   const secundario = (t: ReactNode) => <span style={{ color: 'var(--cor-texto-secundario)' }}>{t}</span>
   const colunas: Coluna<ClienteEnriquecido>[] = [
     { chave: 'cliente', titulo: 'Cliente', principal: true, classe: 'font-medium min-w-[180px]', render: (c) => <NomeCliente nome={c.nome} documento={c.cnpj} /> },
-    { chave: 'grupo', titulo: 'Grupo econômico', ocultar: 'xl', render: (c) => secundario(c.grupoEconomico?.nome) },
+    { chave: 'grupo', titulo: 'Grupo econômico', ocultar: 'xl', classe: 'min-w-[150px]', render: (c) => secundario(c.grupoEconomico?.nome) },
     {
       chave: 'gerente',
       titulo: 'Gerente',
+      classe: 'min-w-[150px]',
       render: (c) => (
         <>
           {secundario(c.gerente?.nome)}
@@ -46,13 +47,13 @@ export default function ClientesTabela({
         </>
       ),
     },
-    { chave: 'plataforma', titulo: 'Plataforma', ocultar: 'xl', render: (c) => secundario(c.plataforma?.nome) },
+    { chave: 'plataforma', titulo: 'Plataforma', ocultar: 'xl', classe: 'min-w-[140px]', render: (c) => secundario(c.plataforma?.nome) },
     ...(mostrarStatus ? [{ chave: 'status', titulo: 'Status', render: (c: ClienteEnriquecido) => <StatusBadge status={c.status} /> }] : []),
     { chave: 'criticidade', titulo: 'Criticidade', render: (c) => <CriticidadeBadge criticidade={c.criticidade} /> },
     { chave: 'prioridade', titulo: 'Prioridade', ocultar: 'lg', render: (c) => <PrioridadeBadge prioridade={c.prioridade} /> },
     { chave: 'risco', titulo: 'Risco', alinhar: 'right', classe: 'numeros-tabulares font-medium whitespace-nowrap', render: (c) => formatarMoeda(risco(c)) },
     { chave: 'vencido', titulo: '% Vencido', alinhar: 'right', classe: 'numeros-tabulares whitespace-nowrap', render: (c) => formatarPercentual(percVencido(c)) },
-    ...colunasExtras.map((col) => ({ chave: `extra-${col.header}`, titulo: col.header, alinhar: col.alinhamento, ocultar: col.ocultar, render: col.render, classe: col.alinhamento === 'right' ? 'numeros-tabulares whitespace-nowrap' : 'min-w-[120px]' })),
+    ...colunasExtras.map((col) => ({ chave: `extra-${col.header}`, titulo: col.header, alinhar: col.alinhamento, ocultar: col.ocultar, render: col.render, classe: col.alinhamento === 'right' ? 'numeros-tabulares whitespace-nowrap' : 'min-w-[140px]' })),
   ]
 
   const visiveis = colunas.filter((c) => !semColunas.includes(c.chave as 'grupo'))

@@ -10,7 +10,7 @@
  */
 import sql from 'mssql'
 import type {
-  BitfinAging,
+  BitfinVencimentoDia,
   BitfinAtraso,
   BitfinCliente,
   BitfinConta,
@@ -183,25 +183,13 @@ export function mapearDados(r: Record<NomeConsultaFoto, Linha[]>, lidoEm: string
     acima60: num(x.de61_),
     recomprado: num(x.recomprado),
   }))
-  const aging: BitfinAging[] = r.aging.map((x) => ({
-    documento: texto(x.pesCNPJCPF),
-    vencer: {
-      ate30: num(x.vencerDe5V_30),
-      de31a60: num(x.vencerDe31_60),
-      de61a90: num(x.vencerDe61_90),
-      de91a180: num(x.vencerDe91_180),
-      de181a360: num(x.vencerDe181_360),
-      acima360: num(x.vencerDe361_),
-    },
-    vencido: {
-      de6a30: num(x.vencidoDe6_30),
-      de31a60: num(x.vencidoDe31_60),
-      de61a90: num(x.vencidoDe61_90),
-      de91a180: num(x.vencidoDe91_180),
-      de181a360: num(x.vencidoDe181_360),
-      acima360: num(x.vencidoDe361_),
-    },
+  const aging: BitfinVencimentoDia[] = r.aging.map((x) => ({
+    clienteId: num(x.ClienteId),
+    // Título sem vencimento: fica fora das faixas e a conferência acusa.
+    dias: numOuNulo(x.Dias),
+    saldo: num(x.Saldo),
   }))
+
   // Uma linha por ocorrência → um evento com a lista de ocorrências.
   const eventosPorChave = new Map<string, BitfinEvento>()
   for (const x of r.eventos) {

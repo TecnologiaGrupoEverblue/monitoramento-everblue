@@ -85,7 +85,7 @@ export default function ComitesAtas() {
   }
 
   if (falha) return <ErroCarga erro={falha.error} aoTentarDeNovo={() => consultasTela.forEach((q) => q.isError && void q.refetch())} />
-  if (carregando) return <Carregando />
+  if (carregando) return <Carregando forma="lista" />
 
   return (
     <div className="flex flex-col gap-6">
@@ -102,7 +102,7 @@ export default function ComitesAtas() {
         <Painel
           titulo={`Ata anterior — Comitê de ${formatarData(ata.dataComite)}`}
           acao={
-            <button onClick={() => window.print()} className="sem-impressao px-3 py-1.5 text-xs font-semibold text-white" style={{ backgroundColor: 'var(--cor-acao)' }}>
+            <button type="button" onClick={() => window.print()} className="botao botao-primario sem-impressao">
               Exportar em PDF
             </button>
           }
@@ -153,7 +153,7 @@ export default function ComitesAtas() {
                   { chave: 'risco', titulo: 'Risco', alinhar: 'right', classe: 'numeros-tabulares whitespace-nowrap', render: (cd) => formatarMoeda(cd.riscoTomado) },
                   { chave: 'vencido', titulo: '% Vencido', alinhar: 'right', classe: 'numeros-tabulares whitespace-nowrap', render: (cd) => formatarPercentual(cd.percVencido) },
                   { chave: 'decisao', titulo: 'Nova decisão', classe: 'min-w-[180px]', render: (cd) => cd.novaDecisao },
-                  { chave: 'responsavel', titulo: 'Responsável', render: (cd) => cd.responsavel },
+                  { chave: 'responsavel', titulo: 'Responsável', classe: 'min-w-[140px]', render: (cd) => cd.responsavel },
                   { chave: 'prazo', titulo: 'Prazo', classe: 'whitespace-nowrap', render: (cd) => formatarData(cd.prazo) },
                 ]}
               />
@@ -213,7 +213,7 @@ export default function ComitesAtas() {
               { chave: 'status', titulo: 'Status', render: (p) => <StatusPlanoBadge status={p.status} /> },
               { chave: 'decisao', titulo: 'Decisão', classe: 'min-w-[160px]', render: (p) => p.decisao },
               { chave: 'acao', titulo: 'Ação', classe: 'min-w-[160px] text-xs', render: (p) => <span style={{ color: 'var(--cor-texto-secundario)' }}>{p.acao}</span> },
-              { chave: 'responsavel', titulo: 'Responsável', render: (p) => p.responsavel },
+              { chave: 'responsavel', titulo: 'Responsável', classe: 'min-w-[140px]', render: (p) => p.responsavel },
               { chave: 'prazo', titulo: 'Prazo', classe: 'whitespace-nowrap', render: (p) => formatarData(p.prazo) },
             ]}
           />
@@ -229,15 +229,15 @@ export default function ComitesAtas() {
               onClick={gerarAta}
               disabled={gerando || decisoesRegistradas === 0 || !podeGerar}
               title={decisoesRegistradas === 0 ? 'Registre decisões pelo Modo de Revisão (Monitoramento, Saída de Risco ou Jurídico) antes de gerar a ata' : undefined}
-              className="px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
-              style={{ backgroundColor: 'var(--cor-acao)' }}
+              type="button"
+              className="botao botao-primario"
             >
               {gerando ? 'Gerando…' : 'Gerar Ata'}
             </button>
           }
         >
           {gerar.isError && (
-            <p role="alert" className="mb-3 border-l-2 p-2 text-xs" style={{ borderColor: 'var(--cor-critico)', backgroundColor: 'var(--cor-critico-fundo)', color: 'var(--cor-critico)' }}>
+            <p role="alert" className="aviso aviso-erro mb-3">
               {gerar.error instanceof ErroApi ? gerar.error.message : 'Não foi possível gerar a ata.'}
             </p>
           )}
@@ -288,7 +288,7 @@ export default function ComitesAtas() {
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {ROTEIRO.map((item, i) => (
               <div key={item} className="flex items-center gap-2 border px-3 py-2 text-sm" style={{ borderColor: 'var(--cor-borda)' }}>
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white" style={{ backgroundColor: 'var(--cor-acao)' }}>
+                <span className="selo selo-info shrink-0">
                   {i + 1}
                 </span>
                 <span>{item}</span>

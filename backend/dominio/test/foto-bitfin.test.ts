@@ -8,8 +8,10 @@ import {
   conferirManifesto,
   indiceLiquidez,
   montarFoto,
+  montarVencimentario,
   statusDaProposta,
   validarLinhasPlanilha,
+  type BitfinAging,
   type BitfinConta,
   type DadosFotoBitfin,
 } from '../src'
@@ -403,28 +405,54 @@ describe('checklist com a foto do Bitfin (regras 1 e 2 de 29/10)', async () => {
     expect(item({ baseRisco: 1000000, contas: [conta({ risco: 1000000, protestado: 60000, concluida: 940000 })] }).gravidade).toBe('VERMELHO')
   })
 
-  it('AGING: vencimentário do Bitfin por faixa; sem vencimentário = não conferido (nunca "0 dias")', () => {
+  it('AGING (1.5.1): faixas da tela Vencimentário do Bitfin, conferidas com a posição; foto antiga e divergência = não conferido', () => {
     const limite = { total: 1, origem: 'PROPOSTA' as const, validade: null }
-    const zero = { ate30: 0, de31a60: 0, de61a90: 0, de91a180: 0, de181a360: 0, acima360: 0 }
-    const zeroV = { de6a30: 0, de31a60: 0, de61a90: 0, de91a180: 0, de181a360: 0, acima360: 0 }
-    const aging = (vencer: Partial<typeof zero>, vencido: Partial<typeof zeroV>) => ({ documento: '1', vencer: { ...zero, ...vencer }, vencido: { ...zeroV, ...vencido } })
-    const item = (a: ReturnType<typeof aging> | null | undefined) =>
+    const item = (a: BitfinAging | null | undefined) =>
       sugerirChecklist({ ...base, bitfin: { tiradaEm: '2026-10-29T10:30:00Z', eventos: [], limite, ...(a === undefined ? {} : { aging: a }) } }).find((i) => i.item === 'AGING_CARTEIRA')!
 
-    const emDia = item(aging({ ate30: 1500000, de31a60: 500000 }, {}))
+    // Delta (tela do Bitfin de 13/11): 107.916,48 / 213.344,83 / 114.485,28 / 670.874,81 / 758.077,58 = 1.864.698,98, vencido 0.
+    const delta = montarVencimentario(
+      [
+        { dias: 0, saldo: 50000 },
+        { dias: 7, saldo: 57916.48 },
+        { dias: 8, saldo: 213344.83 },
+        { dias: 16, saldo: 14485.28 },
+        { dias: 30, saldo: 100000 },
+        { dias: 31, saldo: 670874.81 },
+        { dias: 61, saldo: 758077.58 },
+      ],
+      1864698.98,
+      0,
+    )
+    expect(delta).toMatchObject({ confere: true, total: 1864698.98, aVencer: 1864698.98, vencidoTotal: 0 })
+    expect(delta.vencer).toEqual({ ate7: 107916.48, de8a15: 213344.83, de16a30: 114485.28, de31a60: 670874.81, acima60: 758077.58 })
+    const emDia = item(delta)
     expect(emDia.gravidade).toBe('VERDE')
-    expect(emDia.resumo.replace(/\s/g, ' ')).toBe('A vencer R$ 2,000 mi · Vencido R$ 0.')
-    expect(emDia.dado).toMatchObject({ tipo: 'categorias' })
+    expect(emDia.resumo.replace(/\s/g, ' ')).toBe('A vencer R$ 1.864.698,98 · Vencido R$ 0,00 · Total R$ 1.864.698,98 (confere com o risco do Bitfin).')
+    expect(emDia.dado).toMatchObject({ itens: [{ label: 'A vencer de hoje até 7 dias', cor: 'VERDE' }, {}, {}, {}, { label: 'A vencer acima de 60 dias' }] })
 
-    expect(item(aging({ ate30: 1000 }, { de31a60: 200 })).gravidade).toBe('AMARELO')
-    const critico = item(aging({ ate30: 1000 }, { de91a180: 200 }))
+    // Vencido: últimos 7 dias (1 a 7) e faixas seguintes; > 90 dias = crítico.
+    const v = montarVencimentario([{ dias: -1, saldo: 10 }, { dias: -8, saldo: 20 }, { dias: -61, saldo: 30 }, { dias: -91, saldo: 40 }, { dias: 5, saldo: 100 }], 200, 100)
+    expect(v.vencido).toEqual({ ate7: 10, de8a15: 20, de16a30: 0, de31a60: 0, acima60: 70 })
+    expect(v.vencidoAcima90).toBe(40)
+    const critico = item(v)
     expect(critico.gravidade).toBe('VERMELHO')
-    expect(critico.resumo.replace(/\s/g, ' ')).toBe('A vencer R$ 1.000 · Vencido R$ 200 (R$ 200 há mais de 90 dias).')
-    expect(critico.dado).toMatchObject({ itens: [{ cor: 'VERDE' }, { label: 'Vencido 91 a 180 dias', cor: 'VERMELHO' }] })
+    expect(critico.dado).toMatchObject({ itens: [{ cor: 'VERDE' }, { label: 'Vencido últimos 7 dias', cor: 'AMARELO' }, { cor: 'AMARELO' }, { label: 'Vencido há mais de 60 dias', cor: 'VERMELHO' }] })
+    expect(item(montarVencimentario([{ dias: -3, saldo: 10 }, { dias: 5, saldo: 90 }], 100, 10)).gravidade).toBe('AMARELO')
+
+    // Não fecha com a posição (ou título sem vencimento): nunca vira número na tela.
+    const diverge = item(montarVencimentario([{ dias: 5, saldo: 970462 }], 1864698.98, 0))
+    expect(diverge.gravidade).toBe('AMARELO')
+    expect(diverge.dado).toBeUndefined()
+    expect(diverge.resumo).toMatch(/^Vencimentário não conferido: os títulos em aberto somam R\$\s970\.462,00 e a posição do Bitfin R\$\s1\.864\.698,98/)
+    expect(montarVencimentario([{ dias: null, saldo: 10 }], 10, 0).confere).toBe(false)
+
+    // Foto antiga (view VADU, não batia com a tela): pede nova foto.
+    const vadu = { documento: '1', vencer: { ate30: 1, de31a60: 0, de61a90: 0, de91a180: 0, de181a360: 0, acima360: 0 }, vencido: { de6a30: 0, de31a60: 0, de61a90: 0, de91a180: 0, de181a360: 0, acima360: 0 } }
+    expect(item(vadu)).toMatchObject({ gravidade: 'AMARELO', resumo: expect.stringMatching(/fonte antiga.*tire uma nova foto/) })
 
     expect(item(null)).toMatchObject({ gravidade: 'AMARELO', resumo: 'O Bitfin não trouxe o vencimentário deste cliente: conferir no Bitfin.' })
     expect(sugerirChecklist({ ...base, bitfin: null }).find((i) => i.item === 'AGING_CARTEIRA')!.resumo).toBe('Sem foto do Bitfin para este cliente: vencimentário não conferido.')
-    // Foto antiga sem o campo: mantém o cálculo anterior.
     expect(item(undefined).resumo).toMatch(/^Aging da carteira: \d+ dias\.$/)
   })
 })

@@ -1,8 +1,8 @@
 import type { Alerta, ChaveItemChecklist, Cliente, Gravidade, Juridico, PlanoAcao, SnapshotSemanal, StatusPlano } from '../models/types'
-import { diasEntre, formatarDias, formatarMoeda, formatarPercentual } from '../utils/formatters'
+import { diasEntre, formatarDias, formatarMoeda, formatarMoedaCentavos, formatarPercentual } from '../utils/formatters'
 import type { AnaliseTransacional } from './motorTransacional'
 import { compararRestritivos, descreverVariacao, totalRestritivos, type LinhaRestritivo } from './restritivos'
-import type { BitfinAging, BitfinEvento, ManifestoContaFoto } from '../bitfin/foto'
+import { ehVencimentarioNovo, type BitfinAging, type BitfinEvento, type ManifestoContaFoto, type VencimentarioFoto } from '../bitfin/foto'
 
 /**
  * Checklist de Análise Semanal — roteiro ponto a ponto que o executivo
@@ -139,22 +139,22 @@ export interface FaixaVencimentario {
   acima90: boolean
 }
 
-/** Vencimentário (aging) do Bitfin em faixas, na ordem de leitura do comitê:
- * a vencer da mais curta à mais longa, depois o vencido do mais recente ao mais antigo. */
-export function faixasVencimentario(a: BitfinAging): FaixaVencimentario[] {
+/** Vencimentário do Bitfin nas faixas da tela "Períodos", na ordem de leitura
+ * do comitê: a vencer da mais curta à mais longa, depois o vencido do mais
+ * recente ao mais antigo. `acima90` marca a faixa de vencido que contém
+ * atraso de mais de 90 dias (crítico). */
+export function faixasVencimentario(a: VencimentarioFoto): FaixaVencimentario[] {
   return [
-    { grupo: 'A_VENCER', faixa: 'até 30 dias', valor: a.vencer.ate30, acima90: false },
-    { grupo: 'A_VENCER', faixa: '31 a 60 dias', valor: a.vencer.de31a60, acima90: false },
-    { grupo: 'A_VENCER', faixa: '61 a 90 dias', valor: a.vencer.de61a90, acima90: false },
-    { grupo: 'A_VENCER', faixa: '91 a 180 dias', valor: a.vencer.de91a180, acima90: false },
-    { grupo: 'A_VENCER', faixa: '181 a 360 dias', valor: a.vencer.de181a360, acima90: false },
-    { grupo: 'A_VENCER', faixa: 'acima de 360 dias', valor: a.vencer.acima360, acima90: false },
-    { grupo: 'VENCIDO', faixa: '6 a 30 dias', valor: a.vencido.de6a30, acima90: false },
-    { grupo: 'VENCIDO', faixa: '31 a 60 dias', valor: a.vencido.de31a60, acima90: false },
-    { grupo: 'VENCIDO', faixa: '61 a 90 dias', valor: a.vencido.de61a90, acima90: false },
-    { grupo: 'VENCIDO', faixa: '91 a 180 dias', valor: a.vencido.de91a180, acima90: true },
-    { grupo: 'VENCIDO', faixa: '181 a 360 dias', valor: a.vencido.de181a360, acima90: true },
-    { grupo: 'VENCIDO', faixa: 'acima de 360 dias', valor: a.vencido.acima360, acima90: true },
+    { grupo: 'A_VENCER', faixa: 'de hoje até 7 dias', valor: a.vencer.ate7, acima90: false },
+    { grupo: 'A_VENCER', faixa: 'de 8 até 15 dias', valor: a.vencer.de8a15, acima90: false },
+    { grupo: 'A_VENCER', faixa: 'de 16 até 30 dias', valor: a.vencer.de16a30, acima90: false },
+    { grupo: 'A_VENCER', faixa: 'de 31 até 60 dias', valor: a.vencer.de31a60, acima90: false },
+    { grupo: 'A_VENCER', faixa: 'acima de 60 dias', valor: a.vencer.acima60, acima90: false },
+    { grupo: 'VENCIDO', faixa: 'últimos 7 dias', valor: a.vencido.ate7, acima90: false },
+    { grupo: 'VENCIDO', faixa: 'entre 8 e 15 dias', valor: a.vencido.de8a15, acima90: false },
+    { grupo: 'VENCIDO', faixa: 'entre 16 e 30 dias', valor: a.vencido.de16a30, acima90: false },
+    { grupo: 'VENCIDO', faixa: 'entre 31 e 60 dias', valor: a.vencido.de31a60, acima90: false },
+    { grupo: 'VENCIDO', faixa: 'há mais de 60 dias', valor: a.vencido.acima60, acima90: a.vencidoAcima90 > 0 },
   ]
 }
 
@@ -392,20 +392,30 @@ export function sugerirChecklist(params: ParametrosSugestao): SugestaoChecklist[
         gravidade: SEM_DADO,
         resumo: params.bitfin === null ? 'Sem foto do Bitfin para este cliente: vencimentário não conferido.' : 'O Bitfin não trouxe o vencimentário deste cliente: conferir no Bitfin.',
       })
+    } else if (!ehVencimentarioNovo(aging)) {
+      // Foto anterior à 1.5.1: faixas da view VADU, que não batem com a tela do Bitfin.
+      resultado.push({
+        item: 'AGING_CARTEIRA',
+        gravidade: SEM_DADO,
+        resumo: 'Vencimentário desta foto veio da fonte antiga (não confere com a tela do Bitfin): tire uma nova foto do Bitfin.',
+      })
+    } else if (!aging.confere) {
+      // Fail-closed: títulos que não fecham com a posição não viram número na tela.
+      resultado.push({
+        item: 'AGING_CARTEIRA',
+        gravidade: SEM_DADO,
+        resumo: `Vencimentário não conferido: os títulos em aberto somam ${formatarMoedaCentavos(aging.total)} e a posição do Bitfin ${formatarMoedaCentavos(aging.riscoPosicao)} (vencido ${formatarMoedaCentavos(aging.vencidoTotal)} × ${formatarMoedaCentavos(aging.vencidoPosicao)}). Conferir no Bitfin.`,
+      })
     } else {
       const faixas = faixasVencimentario(aging)
-      const aVencer = faixas.filter((f) => f.grupo === 'A_VENCER').reduce((t, f) => t + f.valor, 0)
-      const vencido = faixas.filter((f) => f.grupo === 'VENCIDO').reduce((t, f) => t + f.valor, 0)
-      const vencidoAcima90 = faixas.filter((f) => f.acima90).reduce((t, f) => t + f.valor, 0)
-      const total = aVencer + vencido
       const comValor = faixas.filter((f) => f.valor > 0)
       resultado.push({
         item: 'AGING_CARTEIRA',
-        gravidade: vencidoAcima90 > 0 ? 'VERMELHO' : vencido > 0 ? 'AMARELO' : 'VERDE',
+        gravidade: aging.vencidoAcima90 > 0 ? 'VERMELHO' : aging.vencidoTotal > 0 ? 'AMARELO' : 'VERDE',
         resumo:
-          total === 0
+          aging.total === 0
             ? 'Sem títulos a vencer ou vencidos no vencimentário do Bitfin.'
-            : `A vencer ${formatarMoeda(aVencer)} · Vencido ${formatarMoeda(vencido)}${vencidoAcima90 > 0 ? ` (${formatarMoeda(vencidoAcima90)} há mais de 90 dias)` : ''}.`,
+            : `A vencer ${formatarMoedaCentavos(aging.aVencer)} · Vencido ${formatarMoedaCentavos(aging.vencidoTotal)}${aging.vencidoAcima90 > 0 ? ` (${formatarMoedaCentavos(aging.vencidoAcima90)} há mais de 90 dias)` : ''} · Total ${formatarMoedaCentavos(aging.total)} (confere com o risco do Bitfin).`,
         dado:
           comValor.length > 0
             ? {
@@ -413,7 +423,7 @@ export function sugerirChecklist(params: ParametrosSugestao): SugestaoChecklist[
                 itens: comValor.map((f) => ({
                   label: `${f.grupo === 'A_VENCER' ? 'A vencer' : 'Vencido'} ${f.faixa}`,
                   valor: f.valor,
-                  exibicao: formatarMoeda(f.valor),
+                  exibicao: formatarMoedaCentavos(f.valor),
                   cor: f.grupo === 'A_VENCER' ? 'VERDE' : f.acima90 ? 'VERMELHO' : 'AMARELO',
                 })),
               }

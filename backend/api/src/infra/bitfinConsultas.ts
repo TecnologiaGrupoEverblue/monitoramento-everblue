@@ -168,12 +168,16 @@ SELECT v.pesCNPJCPF, v.ano, v.mes, v.emDia, v.esperado, v.pontual, v.de8_15, v.d
  WHERE v.pesCNPJCPF IN (SELECT Doc FROM docs)
    AND (v.ano * 100 + v.mes) >= (YEAR(DATEADD(month, -2, ${HOJE})) * 100 + MONTH(DATEADD(month, -2, ${HOJE})))`,
 
-  aging: `WITH ${FOTO},
-docs AS (SELECT DISTINCT RIGHT(e.Documento, 14) AS Doc FROM foto JOIN Entidade e ON e.EntidadeId = foto.EntidadeId)
-SELECT v.pesCNPJCPF, v.vencerDe5V_30, v.vencerDe31_60, v.vencerDe61_90, v.vencerDe91_180, v.vencerDe181_360, v.vencerDe361_,
-       v.vencidoDe6_30, v.vencidoDe31_60, v.vencidoDe61_90, v.vencidoDe91_180, v.vencidoDe181_360, v.vencidoDe361_
-  FROM VIEW_VADU_2_CedenteResumo v
- WHERE v.pesCNPJCPF IN (SELECT Doc FROM docs)`,
+  // Vencimentário (1.5.1): saldo dos títulos em aberto (Situacao 0) de TODAS
+  // as contas do cliente por dias até o vencimento efetivo — a tela
+  // "Vencimentário" do Bitfin. A view VADU usada antes não batia com ela.
+  // As faixas e a conferência contra o risco/vencido da posição ficam no domínio.
+  aging: `WITH ${FOTO}
+SELECT co.ClienteId, DATEDIFF(day, ${HOJE}, CAST(t.DataDeVencimentoEfetiva AS date)) AS Dias, SUM(t.SaldoDevedor) AS Saldo
+  FROM foto
+  JOIN ContaOperacional co ON co.ClienteId = foto.ClienteId
+  JOIN Titulo t ON t.ContaOperacionalId = co.ContaOperacionalId AND t.Situacao = 0
+ GROUP BY co.ClienteId, DATEDIFF(day, ${HOJE}, CAST(t.DataDeVencimentoEfetiva AS date))`,
 
   // Eventos da última semana (regra do especialista), com as ocorrências.
   eventos: `WITH ${FOTO},

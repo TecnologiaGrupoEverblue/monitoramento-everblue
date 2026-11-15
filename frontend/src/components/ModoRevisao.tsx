@@ -6,6 +6,7 @@ import type { z } from 'zod'
 import { esquemaDecisaoComite, formatarDocumento } from '@monitoramento/dominio'
 import { ErroApi } from '../api/cliente'
 import { Portal } from './ui/Portal'
+import { useDialogo } from './ui/useDialogo'
 import { consultas, invalidar } from '../consultas'
 import { useNavigate } from 'react-router-dom'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -46,6 +47,9 @@ export default function ModoRevisao({
   const [indice, setIndice] = useState(0)
   const [qtdRegistradas, setQtdRegistradas] = useState(0)
   const [concluido, setConcluido] = useState(false)
+  // Foco entra na revisão e volta à lista ao sair. Sem Esc: encerrar a revisão
+  // é sempre pelo botão (não perder o que está sendo digitado por engano).
+  const caixa = useDialogo<HTMLDivElement>(() => {}, { esc: false })
   const clienteConsultas = useQueryClient()
 
   const cliente = clientes[indice]
@@ -140,7 +144,7 @@ export default function ModoRevisao({
   if (concluido) {
     return (
       <Portal>
-      <div className="fixed inset-0 z-[55] flex items-center justify-center p-4" style={{ backgroundColor: 'var(--cor-primaria-escura)' }}>
+      <div ref={caixa} role="dialog" aria-modal="true" aria-label="Revisão concluída" tabIndex={-1} className="fixed inset-0 z-[55] flex items-center justify-center p-4 outline-none" style={{ backgroundColor: 'var(--cor-primaria-escura)' }}>
         <div className="w-full max-w-md border bg-[var(--cor-superficie-solida)] p-6 text-center" style={{ borderColor: 'var(--cor-borda-forte)' }}>
           <p className="fonte-editorial text-2xl font-semibold" style={{ color: 'var(--cor-primaria)' }}>
             Revisão concluída
@@ -149,14 +153,10 @@ export default function ModoRevisao({
             {qtdRegistradas} decisão(ões) registrada(s). Elas já aparecem no Plano de Ação e ficam vinculadas ao próximo Comitê para compor a ata.
           </p>
           <div className="mt-5 flex justify-center gap-3">
-            <button onClick={() => aoFechar(qtdRegistradas > 0)} className="border px-4 py-2 text-sm" style={{ borderColor: 'var(--cor-borda-forte)' }}>
+            <button type="button" onClick={() => aoFechar(qtdRegistradas > 0)} className="botao botao-secundario">
               Fechar
             </button>
-            <button
-              onClick={() => navigate('/planos-de-acao')}
-              className="px-4 py-2 text-sm font-medium text-white"
-              style={{ backgroundColor: 'var(--cor-acao)' }}
-            >
+            <button type="button" onClick={() => navigate('/planos-de-acao')} className="botao botao-primario">
               Ver Planos de Ação
             </button>
           </div>
@@ -168,7 +168,7 @@ export default function ModoRevisao({
 
   return (
     <Portal>
-    <div className="fixed inset-0 z-[55] flex flex-col" style={{ backgroundColor: 'var(--cor-fundo)' }}>
+    <div ref={caixa} role="dialog" aria-modal="true" aria-label={`Modo de Revisão: ${cliente.nome}`} tabIndex={-1} className="fixed inset-0 z-[55] flex flex-col outline-none" style={{ backgroundColor: 'var(--cor-fundo)' }}>
       <div className="flex items-center justify-between gap-3 border-b bg-[var(--cor-superficie-solida)] px-4 py-3 sm:px-6" style={{ borderColor: 'var(--cor-borda-forte)' }}>
         <div className="min-w-0">
           <p className="text-xs font-medium" style={{ color: 'var(--cor-texto-secundario)' }}>
@@ -178,7 +178,7 @@ export default function ModoRevisao({
             {cliente.nome}
           </p>
         </div>
-        <button onClick={() => aoFechar(qtdRegistradas > 0)} className="min-h-[44px] shrink-0 whitespace-nowrap px-3 text-sm hover:bg-[var(--cor-fundo-recuado)]">
+        <button type="button" onClick={() => aoFechar(qtdRegistradas > 0)} className="botao botao-secundario shrink-0 whitespace-nowrap">
           Encerrar <span className="hidden sm:inline">revisão</span> ✕
         </button>
       </div>
@@ -327,7 +327,7 @@ export default function ModoRevisao({
               </label>
             </div>
             {erroDecisao && (
-              <p role="alert" className="mt-3 border-l-2 p-2 text-xs" style={{ borderColor: 'var(--cor-critico)', backgroundColor: 'var(--cor-critico-fundo)', color: 'var(--cor-critico)' }}>
+              <p role="alert" className="aviso aviso-erro mt-3">
                 {erroDecisao}
               </p>
             )}
@@ -339,19 +339,14 @@ export default function ModoRevisao({
       </div>
 
       <div className="flex items-center justify-between gap-2 border-t bg-[var(--cor-superficie-solida)] px-3 py-3 sm:px-6" style={{ borderColor: 'var(--cor-borda-forte)' }}>
-        <button onClick={voltar} disabled={indice === 0} aria-label="Caso anterior" className="min-h-[44px] shrink-0 border px-3 text-sm disabled:opacity-30 sm:px-4" style={{ borderColor: 'var(--cor-borda-forte)' }}>
+        <button type="button" onClick={voltar} disabled={indice === 0} aria-label="Caso anterior" className="botao botao-secundario shrink-0">
           ← <span className="hidden sm:inline">Caso anterior</span>
         </button>
         <div className="flex min-w-0 gap-2">
-          <button onClick={avancar} className="min-h-[44px] px-2 text-sm sm:px-4" style={{ color: 'var(--cor-texto-secundario)' }}>
+          <button type="button" onClick={avancar} className="botao botao-secundario">
             Pular<span className="hidden sm:inline"> sem registrar</span>
           </button>
-          <button
-            onClick={salvarERir}
-            disabled={salvando}
-            className="min-h-[44px] px-4 text-sm font-medium text-white disabled:opacity-60 sm:px-5"
-            style={{ backgroundColor: 'var(--cor-acao)' }}
-          >
+          <button type="button" onClick={salvarERir} disabled={salvando} className="botao botao-primario">
             {salvando ? 'Salvando…' : ultimo ? 'Salvar e concluir' : 'Salvar e avançar →'}
           </button>
         </div>

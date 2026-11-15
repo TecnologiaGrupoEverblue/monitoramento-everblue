@@ -60,7 +60,7 @@ export function Modal({
         aria-label={titulo}
         tabIndex={-1}
         onMouseDown={(e) => e.stopPropagation()}
-        className={`flex max-h-[92dvh] w-full ${largura} flex-col rounded-t-2xl border outline-none sm:rounded-2xl`}
+        className={`flex max-h-[92dvh] w-full ${largura} flex-col rounded-t-[var(--raio-painel)] border outline-none sm:rounded-[var(--raio-painel)]`}
         style={{ borderColor: 'var(--cor-borda-forte)', background: 'var(--cor-superficie-solida)' }}
       >
         <div className="flex items-start justify-between gap-3 border-b px-4 py-3 sm:px-5" style={{ borderColor: 'var(--cor-borda)' }}>
@@ -72,7 +72,7 @@ export function Modal({
               </div>
             )}
           </div>
-          <button type="button" onClick={aoFechar} aria-label="Fechar" className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg hover:bg-white/10">
+          <button type="button" onClick={aoFechar} aria-label="Fechar" className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-[var(--raio-campo)] hover:bg-white/10">
             <X className="h-5 w-5" />
           </button>
         </div>

@@ -10,6 +10,8 @@ import { useFiltros } from '../contexts/FiltrosContext'
 import { consultas } from '../consultas'
 import { formatarData, formatarMoeda, formatarMoedaCompacta, formatarPercentual } from '../utils/formatters'
 
+const formatarInteiro = (n: number) => n.toLocaleString('pt-BR')
+
 export default function SaidaDeRisco() {
   const { filtros, carregando: carregandoFiltros } = useFiltros()
   const [aba, setAba] = useState<'clientes' | 'iasr'>('clientes')
@@ -52,19 +54,11 @@ export default function SaidaDeRisco() {
         {aba === 'clientes' && <BotaoModoRevisao clientes={clientes} statusAtual="SAIDA_DE_RISCO" />}
       </div>
 
-      <div className="flex gap-5 border-b text-sm" style={{ borderColor: 'var(--cor-borda-forte)' }}>
-        <button
-          onClick={() => setAba('clientes')}
-          className="border-b-2 py-2"
-          style={{ borderColor: aba === 'clientes' ? 'var(--cor-acento)' : 'transparent', color: aba === 'clientes' ? 'var(--cor-texto-primario)' : 'var(--cor-texto-secundario)', fontWeight: aba === 'clientes' ? 600 : 400 }}
-        >
+      <div className="abas" role="tablist" aria-label="Saída de Risco">
+        <button type="button" role="tab" aria-selected={aba === 'clientes'} className="aba" onClick={() => setAba('clientes')}>
           Clientes
         </button>
-        <button
-          onClick={() => setAba('iasr')}
-          className="border-b-2 py-2"
-          style={{ borderColor: aba === 'iasr' ? 'var(--cor-acento)' : 'transparent', color: aba === 'iasr' ? 'var(--cor-texto-primario)' : 'var(--cor-texto-secundario)', fontWeight: aba === 'iasr' ? 600 : 400 }}
-        >
+        <button type="button" role="tab" aria-selected={aba === 'iasr'} className="aba" onClick={() => setAba('iasr')}>
           IASR — Assertividade
         </button>
       </div>
@@ -76,7 +70,7 @@ export default function SaidaDeRisco() {
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <KpiCard titulo="Risco na entrada (total)" valor={comEntrada.length > 0 ? formatarMoeda(totalEntrada) : 'Não informado'} formatoVariacao="numero" />
-            <KpiCard titulo="Risco atual (total)" valor={formatarMoeda(totalAtual)} formatoVariacao="numero" />
+            <KpiCard titulo="Risco atual (total)" valor={totalAtual} formatar={formatarMoeda} formatoVariacao="numero" />
             <KpiCard titulo="% de redução da exposição" valor={percReducao === null ? 'Não informado' : formatarPercentual(percReducao)} formatoVariacao="numero" destaque="normal" />
           </div>
           {semEntrada > 0 && (
@@ -149,10 +143,10 @@ export default function SaidaDeRisco() {
       {!erro && !carregando && aba === 'iasr' && indicadoresIasr && (
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            <KpiCard titulo="Saídas realizadas" valor={String(indicadoresIasr.saidasRealizadas)} formatoVariacao="numero" />
-            <KpiCard titulo="Saídas acompanhadas" valor={String(indicadoresIasr.saidasAcompanhadas)} formatoVariacao="numero" />
-            <KpiCard titulo="Com eventos posteriores" valor={String(indicadoresIasr.comEventosPosteriores)} formatoVariacao="numero" destaque="atencao" />
-            <KpiCard titulo="% de assertividade" valor={formatarPercentual(indicadoresIasr.percAssertividade)} formatoVariacao="numero" destaque={indicadoresIasr.percAssertividade >= 70 ? 'normal' : 'critico'} />
+            <KpiCard titulo="Saídas realizadas" valor={indicadoresIasr.saidasRealizadas} formatar={formatarInteiro} formatoVariacao="numero" />
+            <KpiCard titulo="Saídas acompanhadas" valor={indicadoresIasr.saidasAcompanhadas} formatar={formatarInteiro} formatoVariacao="numero" />
+            <KpiCard titulo="Com eventos posteriores" valor={indicadoresIasr.comEventosPosteriores} formatar={formatarInteiro} formatoVariacao="numero" destaque="atencao" />
+            <KpiCard titulo="% de assertividade" valor={indicadoresIasr.percAssertividade} formatar={formatarPercentual} formatoVariacao="numero" destaque={indicadoresIasr.percAssertividade >= 70 ? 'normal' : 'critico'} />
             <KpiCard
               titulo="Tempo médio decisão → evento"
               valor={indicadoresIasr.tempoMedioDiasDecisaoEvento !== null ? `${indicadoresIasr.tempoMedioDiasDecisaoEvento} dias` : '—'}

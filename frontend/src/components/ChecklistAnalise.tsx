@@ -3,14 +3,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { esquemaItemChecklist } from '@monitoramento/dominio'
 import { ErroApi } from '../api/cliente'
 import { consultas } from '../consultas'
-import { ErroCarga } from './ui/EstadoCarga'
+import { Carregando, ErroCarga } from './ui/EstadoCarga'
 import type { ChaveItemChecklist, Gravidade } from '../models/types'
 import { checklistRepository, GRUPOS_CHECKLIST, ITENS_CHECKLIST, type ItemChecklistView } from '../repositories'
 import type { DadoVisualChecklist, StatusJuridicoResumo } from '../regras/motorChecklist'
 import { gravidadeCor } from '../theme/colors'
 import { useSessao } from '../contexts/SessaoContext'
 import { formatarMoeda, formatarPercentual } from '../utils/formatters'
-import { StatusPlanoBadge } from './ui/Badges'
+import { Selo, StatusPlanoBadge } from './ui/Badges'
+import { SELO_GRAVIDADE, type VarianteSelo } from '../theme/selos'
 import DetalheItemChecklist from './DetalheItemChecklist'
 import { GradeEquilibrada } from './ui/GradeEquilibrada'
 
@@ -95,19 +96,15 @@ function Sparkline({ serie, cor }: { serie: number[]; cor: string }) {
 }
 
 function StatusJuridicoBadge({ status }: { status: StatusJuridicoResumo }) {
-  const mapa: Record<StatusJuridicoResumo, { label: string; cor: string; fundo: string }> = {
-    EM_ANDAMENTO: { label: 'Em andamento', cor: gravidadeCor.VERMELHO.texto, fundo: gravidadeCor.VERMELHO.fundo },
-    ACORDO: { label: 'Em acordo', cor: gravidadeCor.AMARELO.texto, fundo: gravidadeCor.AMARELO.fundo },
-    ENCERRADO: { label: 'Encerrado', cor: gravidadeCor.VERDE.texto, fundo: gravidadeCor.VERDE.fundo },
-    ATENCAO_PREVENTIVA: { label: 'Atenção preventiva', cor: gravidadeCor.AMARELO.texto, fundo: gravidadeCor.AMARELO.fundo },
-    SEM_PROCESSO: { label: 'Sem processo', cor: gravidadeCor.VERDE.texto, fundo: gravidadeCor.VERDE.fundo },
+  const mapa: Record<StatusJuridicoResumo, { label: string; selo: VarianteSelo }> = {
+    EM_ANDAMENTO: { label: 'Em andamento', selo: 'erro' },
+    ACORDO: { label: 'Em acordo', selo: 'alerta' },
+    ENCERRADO: { label: 'Encerrado', selo: 'sucesso' },
+    ATENCAO_PREVENTIVA: { label: 'Atenção preventiva', selo: 'alerta' },
+    SEM_PROCESSO: { label: 'Sem processo', selo: 'sucesso' },
   }
   const cfg = mapa[status]
-  return (
-    <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold" style={{ color: cfg.cor, backgroundColor: cfg.fundo }}>
-      {cfg.label}
-    </span>
-  )
+  return <Selo variante={cfg.selo}>{cfg.label}</Selo>
 }
 
 function Widget({ dado }: { dado: DadoVisualChecklist }) {
@@ -147,9 +144,8 @@ function Widget({ dado }: { dado: DadoVisualChecklist }) {
       return (
         <div className="flex flex-wrap gap-1">
           {dado.itens.map((it) => {
-            const cor = it.cor ? gravidadeCor[it.cor] : { texto: 'var(--cor-texto-primario)', fundo: 'rgba(255,255,255,0.6)' }
             return (
-              <span key={it.label} className="rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold" style={{ color: cor.texto, backgroundColor: cor.fundo }}>
+              <span key={it.label} className={`selo ${it.cor ? `selo-${SELO_GRAVIDADE[it.cor]}` : 'selo-neutro'}`}>
                 {it.label}
                 {it.exibicao ? ` · ${it.exibicao}` : ''}
               </span>
@@ -183,8 +179,8 @@ function ManifestoCard({ dado }: { dado: Extract<DadoVisualChecklist, { tipo: 'm
       </div>
       <button
         type="button"
-        className="self-start text-[11px] font-medium underline"
-        style={{ color: 'var(--cor-destaque)' }}
+        className="self-start text-[11px] font-semibold underline"
+        style={{ color: 'var(--info)' }}
         aria-expanded={aberto}
         onClick={() => setAberto((a) => !a)}
       >
@@ -193,7 +189,7 @@ function ManifestoCard({ dado }: { dado: Extract<DadoVisualChecklist, { tipo: 'm
       {aberto && (
         <ul className="flex flex-col gap-1">
           {dado.tipos.map((t) => (
-            <li key={t.chave} className="border-l-2 pl-1.5" style={{ borderColor: t.valor > 0 ? gravidadeCor.VERMELHO.texto : 'var(--cor-borda)' }}>
+            <li key={t.chave}>
               <div className="flex items-baseline justify-between gap-2 text-[11.5px]">
                 <span className="font-semibold" style={{ color: t.valor > 0 ? gravidadeCor.VERMELHO.texto : 'var(--cor-texto-secundario)' }}>
                   {t.label}
@@ -262,7 +258,10 @@ export default function ChecklistAnalise({
 
   if (q.isError) return <ErroCarga titulo="Não foi possível carregar o checklist." erro={q.error} aoTentarDeNovo={() => void q.refetch()} />
   if (!semanaRef) return <p className="text-xs text-[color:var(--cor-texto-secundario)]">Selecione uma posição de carteira para ver o checklist.</p>
-  if (!itens) return <p className="text-xs text-[color:var(--cor-texto-secundario)]" role="status">Carregando checklist…</p>
+  // Reserva a altura do checklist (itens fixos) enquanto carrega: sem isso a
+  // ficha inteira "pulava" para baixo quando ele chegava (CLS 0,9).
+  if (!itens)
+    return <Carregando texto="Carregando checklist…" forma="cartoes" linhas={compacto ? 6 : 18} className={compacto ? '' : 'min-h-[3800px] md:min-h-[2200px] xl:min-h-[1450px]'} />
   if (itens.length === 0) return <p className="text-xs text-[color:var(--cor-texto-secundario)]">Checklist sem itens para esta posição.</p>
 
   const porChave = new Map(itens.map((it) => [it.item, it]))
@@ -270,7 +269,7 @@ export default function ChecklistAnalise({
   return (
     <div className="flex flex-col gap-3">
       {gravar.isError && (
-        <p role="alert" className="border-l-2 p-2 text-xs" style={{ borderColor: 'var(--cor-critico)', backgroundColor: 'var(--cor-critico-fundo)', color: 'var(--cor-critico)' }}>
+        <p role="alert" className="aviso aviso-erro">
           {gravar.error instanceof ErroApi ? gravar.error.message : 'Não foi possível gravar o item do checklist.'}
         </p>
       )}
@@ -338,27 +337,27 @@ function Bloco({
   const podeEditar = useSessao().pode('analista')
   const cor = gravidadeCor[item.gravidade]
   return (
+    // O card inteiro abre o detalhe com o mouse; pelo teclado, o título é o
+    // botão. (Antes o card todo era role=button com campos dentro — elemento
+    // interativo aninhado, que o leitor de tela não consegue anunciar.)
     <div
-      role="button"
-      tabIndex={0}
-      onClick={onAbrirDetalhe}
-      onKeyDown={(e) => {
-        // Só o próprio bloco abre o detalhe: Enter/espaço digitados no parecer
-        // ou nas bolinhas de gravidade são do campo, não do bloco.
-        if (e.target !== e.currentTarget) return
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          onAbrirDetalhe()
-        }
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest('textarea, button')) return
+        onAbrirDetalhe()
       }}
-      aria-label={`${label}: abrir o detalhe`}
-      className="flex h-full w-full min-w-0 cursor-pointer flex-col gap-1 p-2 transition-shadow hover:shadow-[inset_0_0_0_1px_rgba(0,0,0,0.15)]"
+      className="flex h-full w-full min-w-0 cursor-pointer flex-col gap-1 p-2 transition-shadow hover:shadow-[inset_0_0_0_1px_var(--linha-campo)]"
       style={{ backgroundColor: cor.fundo }}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11.5px] font-bold uppercase tracking-tight" style={{ color: cor.texto }}>
+        <button
+          type="button"
+          onClick={onAbrirDetalhe}
+          className="min-w-0 text-left text-[11.5px] font-bold uppercase tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2"
+          style={{ color: cor.texto, outlineColor: cor.texto }}
+        >
           {label}
-        </p>
+          <span className="sr-only"> — abrir o detalhe</span>
+        </button>
         <div onClick={(e) => e.stopPropagation()}>
           <SeletorGravidade gravidade={item.gravidade} onChange={(g) => onSalvar({ gravidade: g, gravidadeManual: true })} />
         </div>

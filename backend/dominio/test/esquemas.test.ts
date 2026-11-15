@@ -8,6 +8,8 @@ import {
   esquemaDecisaoComite,
   esquemaEmail,
   esquemaEtiquetasArquivo,
+  esquemaLoginEmergencia,
+  esquemaMotivoArquivo,
   esquemaRestritivos,
   lerEtiquetas,
   lerValorBr,
@@ -80,5 +82,12 @@ describe('esquemas compartilhados', () => {
     expect(lerEtiquetas('cliente=ACME\n\nano = 2026\nurl=a=b')).toEqual({ cliente: 'ACME', ano: '2026', url: 'a=b' })
     const muitas = Object.fromEntries(Array.from({ length: 31 }, (_, i) => [`k${i}`, 'v']))
     expect(esquemaEtiquetasArquivo.safeParse(muitas).success).toBe(false)
+  })
+
+  it('corpos estritos: motivo do arquivo e login de emergência recusam campos extras (1.5.0)', () => {
+    expect(esquemaMotivoArquivo.safeParse({ motivo: 'Documento duplicado' }).success).toBe(true)
+    expect(esquemaMotivoArquivo.safeParse({ motivo: 'Documento duplicado', admin: true }).success).toBe(false)
+    expect(esquemaLoginEmergencia.safeParse({ email: 'a@b.com', senha: 'x', destino: '/' }).success).toBe(true)
+    expect(esquemaLoginEmergencia.safeParse({ email: 'a@b.com', senha: 'x', perfil: 'admin' }).success).toBe(false)
   })
 })

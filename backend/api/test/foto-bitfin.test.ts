@@ -103,6 +103,17 @@ describe.skipIf(!temBanco)('foto do Bitfin (PostgreSQL real)', () => {
       const clientes = await deps.repos.fotos.clientesDaFoto(f.id)
       expect(clientes.map((c) => c.nome).sort()).toEqual(['Action Line Do Brasil Ltda', 'Cia. Distrib. de Alum. S A', 'Fex Agro Coml. Ltda'])
       expect(clientes.find((c) => c.bitfinClienteId === 600)!.detalhe.eventos).toHaveLength(1)
+      // Vencimentário (1.5.1): faixas da tela do Bitfin, conferidas com a posição.
+      expect(clientes.find((c) => c.bitfinClienteId === 600)!.detalhe.aging).toMatchObject({
+        versao: 2,
+        confere: true,
+        total: 2772123.32,
+        vencidoTotal: 37264.57,
+        vencer: { ate7: 107916.48, de8a15: 213344.83, de16a30: 114485.28, de31a60: 670874.81, acima60: 1628237.35 },
+        vencido: { ate7: 0, de8a15: 0, de16a30: 37264.57, de31a60: 0, acima60: 0 },
+      })
+      expect(clientes.find((c) => c.bitfinClienteId === 253)!.detalhe.aging).toMatchObject({ confere: false, total: 0 })
+      expect(f.divergencias.some((d) => d.campo === 'Vencimentário' && d.nome === 'Fex Agro Coml. Ltda')).toBe(true)
       expect((await banco.pool.query('SELECT count(*)::int AS n FROM snapshot_semanal')).rows[0].n).toBe(0)
       // A foto é append-only no banco.
       await expect(banco.pool.query(`UPDATE foto_cliente SET risco = 0 WHERE foto_id = $1`, [f.id])).rejects.toThrow(/append-only/)

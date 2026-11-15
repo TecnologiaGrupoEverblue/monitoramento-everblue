@@ -18,8 +18,8 @@ export default function AvisoIntranet({ variante }: { variante: 'login' | 'siste
 
   if (variante === 'login') {
     return (
-      <p className="mb-4 flex items-start gap-2 rounded-lg border border-amber-300/30 bg-amber-300/10 p-3 text-sm text-amber-100" role="alert">
-        <ShieldAlert className="mt-0.5 h-4 w-4 flex-shrink-0" />
+      <p className="aviso aviso-alerta mb-4" role="alert">
+        <ShieldAlert className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
         <span>
           A validação de acesso pela Intranet está indisponível{desde}. O login fica bloqueado até ela voltar — a equipe de TI precisa ser avisada.
         </span>
@@ -27,12 +27,8 @@ export default function AvisoIntranet({ variante }: { variante: 'login' | 'siste
     )
   }
   return (
-    <div
-      className="sem-impressao mx-auto mt-4 flex max-w-[1440px] items-start gap-2 rounded-lg border px-4 py-2 text-sm sm:mx-6 lg:mx-8"
-      style={{ borderColor: 'var(--cor-critico)', color: 'var(--cor-critico)', background: 'var(--cor-critico-fundo)' }}
-      role="alert"
-    >
-      <ShieldAlert className="mt-0.5 h-4 w-4 flex-shrink-0" />
+    <div className="aviso aviso-erro sem-impressao mx-4 mt-4 sm:mx-6" role="alert">
+      <ShieldAlert className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
       <span>
         Intranet indisponível{desde}: novos logins e a renovação das sessões estão bloqueados. Avise a equipe de TI.
       </span>

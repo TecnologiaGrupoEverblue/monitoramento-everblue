@@ -41,15 +41,8 @@ export default function PainelClassificacao({ historico, semanaRef }: { historic
             <ul className="flex flex-col gap-1">
               {atual.alertas.map((a, i) => (
                 <li key={i} className="flex items-start gap-2 text-sm">
-                  <span
-                    className="mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"
-                    style={{
-                      color: a.nivel === 'CRITICO' ? 'var(--cor-critico)' : 'var(--cor-atencao)',
-                      backgroundColor: a.nivel === 'CRITICO' ? 'var(--cor-critico-fundo)' : 'var(--cor-atencao-fundo)',
-                      borderColor: a.nivel === 'CRITICO' ? 'var(--cor-critico)' : 'var(--cor-atencao)',
-                    }}
-                  >
-                    {a.nivel === 'CRITICO' ? 'CRÍTICO' : 'ATENÇÃO'}
+                  <span className={`selo mt-0.5 shrink-0 ${a.nivel === 'CRITICO' ? 'selo-erro' : 'selo-alerta'}`}>
+                    {a.nivel === 'CRITICO' ? 'Crítico' : 'Atenção'}
                   </span>
                   <span className="min-w-0 break-words">{a.texto}</span>
                 </li>
@@ -57,7 +50,7 @@ export default function PainelClassificacao({ historico, semanaRef }: { historic
             </ul>
           )}
           {atual.naoAvaliados && atual.naoAvaliados.length > 0 && (
-            <p className="border-l-2 p-2 text-xs" style={{ borderColor: 'var(--cor-atencao)', backgroundColor: 'var(--cor-atencao-fundo)' }}>
+            <p className="aviso aviso-alerta">
               <strong>Não avaliado por falta de dado</strong> (ausência de alerta aqui não significa situação regular): {atual.naoAvaliados.join(' · ')}
             </p>
           )}

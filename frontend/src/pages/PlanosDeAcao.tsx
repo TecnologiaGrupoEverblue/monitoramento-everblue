@@ -16,6 +16,8 @@ import { formatarData } from '../utils/formatters'
 
 type FiltroStatus = 'TODOS' | 'ATRASADO' | 'EM_DIA' | 'CONCLUIDO'
 
+const formatarInteiro = (n: number) => n.toLocaleString('pt-BR')
+
 export default function PlanosDeAcao() {
   const { filtros, carregando: carregandoFiltros } = useFiltros()
   const navigate = useNavigate()
@@ -52,10 +54,10 @@ export default function PlanosDeAcao() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <KpiCard titulo="Total de planos" valor={String(planos.length)} formatoVariacao="numero" onClick={() => setFiltroStatus('TODOS')} />
-        <KpiCard titulo="Atrasados" valor={String(qtdAtrasados)} formatoVariacao="numero" destaque="critico" onClick={() => setFiltroStatus('ATRASADO')} />
-        <KpiCard titulo="Em dia" valor={String(qtdEmDia)} formatoVariacao="numero" destaque="atencao" onClick={() => setFiltroStatus('EM_DIA')} />
-        <KpiCard titulo="Concluídos" valor={String(qtdConcluidos)} formatoVariacao="numero" destaque="normal" onClick={() => setFiltroStatus('CONCLUIDO')} />
+        <KpiCard titulo="Total de planos" valor={planos.length} formatar={formatarInteiro} formatoVariacao="numero" onClick={() => setFiltroStatus('TODOS')} />
+        <KpiCard titulo="Atrasados" valor={qtdAtrasados} formatar={formatarInteiro} formatoVariacao="numero" destaque="critico" onClick={() => setFiltroStatus('ATRASADO')} />
+        <KpiCard titulo="Em dia" valor={qtdEmDia} formatar={formatarInteiro} formatoVariacao="numero" destaque="atencao" onClick={() => setFiltroStatus('EM_DIA')} />
+        <KpiCard titulo="Concluídos" valor={qtdConcluidos} formatar={formatarInteiro} formatoVariacao="numero" destaque="normal" onClick={() => setFiltroStatus('CONCLUIDO')} />
       </div>
 
       <Painel>
@@ -77,7 +79,7 @@ export default function PlanosDeAcao() {
               { chave: 'status', titulo: 'Status', render: (p) => <StatusPlanoBadge status={p.status} /> },
               { chave: 'decisao', titulo: 'Decisão atual', classe: 'min-w-[160px]', render: (p) => p.decisaoAtual },
               { chave: 'plano', titulo: 'Plano', ocultar: 'xl', classe: 'max-w-xs text-xs', render: (p) => <span style={{ color: 'var(--cor-texto-secundario)' }}>{p.plano || '—'}</span> },
-              { chave: 'responsavel', titulo: 'Responsável', render: (p) => p.responsavel || '—' },
+              { chave: 'responsavel', titulo: 'Responsável', classe: 'min-w-[140px]', render: (p) => p.responsavel || '—' },
               { chave: 'prazo', titulo: 'Prazo', classe: 'whitespace-nowrap', render: (p) => formatarData(p.dataLimite) },
               {
                 chave: 'andamento',
@@ -102,7 +104,7 @@ export default function PlanosDeAcao() {
                       acao: true,
                       alinhar: 'right' as const,
                       render: (p: PlanoAcao) => (
-                        <button type="button" className="botao-secundario min-h-[40px] whitespace-nowrap px-3 text-xs" onClick={() => setEditando(p)}>
+                        <button type="button" className="botao botao-secundario min-h-[40px] whitespace-nowrap px-3 text-xs" onClick={() => setEditando(p)}>
                           Andamento
                         </button>
                       ),

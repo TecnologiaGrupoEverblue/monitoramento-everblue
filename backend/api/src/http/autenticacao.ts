@@ -91,6 +91,8 @@ export function exigirGestao(deps: Dependencias, minimo: PerfilAcesso): preHandl
 
 /** Caminho interno seguro — impede redirecionamento para site externo. */
 export function destinoSeguro(valor: unknown): string {
-  if (typeof valor !== 'string' || !valor.startsWith('/') || valor.startsWith('//') || valor.includes('\\')) return '/'
+  // Caracteres de controle também são recusados: o navegador DESCARTA tab e
+  // quebra de linha da URL, e "/\t/site.com" viraria "//site.com" (externo).
+  if (typeof valor !== 'string' || !valor.startsWith('/') || valor.startsWith('//') || valor.includes('\\') || /[\u0000-\u001f\u007f]/.test(valor)) return '/'
   return valor.slice(0, 500)
 }

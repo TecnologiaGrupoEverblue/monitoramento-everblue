@@ -1,50 +1,36 @@
-import { criticidadeClassificadaCor, criticidadeCor, enquadramentoCor, gravidadeCor, prioridadeCor, statusCor, statusPlanoCor } from '../../theme/colors'
+import type { ReactNode } from 'react'
+import { SELO_CLASSIFICADA, SELO_CRITICIDADE, SELO_ENQUADRAMENTO, SELO_GRAVIDADE, SELO_PLANO, SELO_PRIORIDADE, SELO_STATUS, type VarianteSelo } from '../../theme/selos'
 import { CRITICIDADE_LABEL, GRAVIDADE_LABEL, PRIORIDADE_LABEL, ROTULO_CRITICIDADE_CLASSIFICADA, ROTULO_ENQUADRAMENTO, STATUS_LABEL, STATUS_PLANO_LABEL } from '../../utils/formatters'
 
-/** Etiqueta de classificação no padrão da Intranet: pílula com fundo
- * suave e texto na cor do status, sem borda. A mesma em todo o sistema. */
-function Badge({ texto, cor, fundo }: { texto: string; cor: string; fundo: string }) {
+/** Selo único (V26): `.selo` + a cor do significado. Nenhuma outra pílula. */
+export function Selo({ variante, children, titulo }: { variante: VarianteSelo; children: ReactNode; titulo?: string }) {
   return (
-    <span
-      className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap"
-      style={{ color: cor, backgroundColor: fundo }}
-    >
-      {texto}
+    <span className={`selo selo-${variante}`} title={titulo}>
+      {children}
     </span>
   )
 }
 
+const selo = (mapa: Record<string, VarianteSelo>, rotulos: Record<string, string>, valor: string) => <Selo variante={mapa[valor] ?? 'neutro'}>{rotulos[valor] ?? valor}</Selo>
+
 export function StatusBadge({ status }: { status: string }) {
-  const cor = statusCor[status] ?? statusCor.NORMAL
-  return <Badge texto={STATUS_LABEL[status] ?? status} cor={cor.texto} fundo={cor.fundo} />
+  return selo(SELO_STATUS, STATUS_LABEL, status)
 }
-
 export function CriticidadeBadge({ criticidade }: { criticidade: string }) {
-  const cor = criticidadeCor[criticidade] ?? criticidadeCor.NORMAL
-  return <Badge texto={CRITICIDADE_LABEL[criticidade] ?? criticidade} cor={cor.texto} fundo={cor.fundo} />
+  return selo(SELO_CRITICIDADE, CRITICIDADE_LABEL, criticidade)
 }
-
 export function GravidadeBadge({ gravidade }: { gravidade: string }) {
-  const cor = gravidadeCor[gravidade] ?? gravidadeCor.VERDE
-  return <Badge texto={GRAVIDADE_LABEL[gravidade] ?? gravidade} cor={cor.texto} fundo={cor.fundo} />
+  return selo(SELO_GRAVIDADE, GRAVIDADE_LABEL, gravidade)
 }
-
 export function PrioridadeBadge({ prioridade }: { prioridade: string }) {
-  const cor = prioridadeCor[prioridade] ?? prioridadeCor.BAIXA
-  return <Badge texto={PRIORIDADE_LABEL[prioridade] ?? prioridade} cor={cor.texto} fundo={cor.fundo} />
+  return selo(SELO_PRIORIDADE, PRIORIDADE_LABEL, prioridade)
 }
-
 export function StatusPlanoBadge({ status }: { status: string }) {
-  const cor = statusPlanoCor[status] ?? statusPlanoCor.EM_DIA
-  return <Badge texto={STATUS_PLANO_LABEL[status] ?? status} cor={cor.texto} fundo={cor.fundo} />
+  return selo(SELO_PLANO, STATUS_PLANO_LABEL, status)
 }
-
 export function CriticidadeClassificadaBadge({ criticidade }: { criticidade: string }) {
-  const cor = criticidadeClassificadaCor[criticidade] ?? criticidadeClassificadaCor.REGULAR
-  return <Badge texto={(ROTULO_CRITICIDADE_CLASSIFICADA as Record<string, string>)[criticidade] ?? criticidade} cor={cor.texto} fundo={cor.fundo} />
+  return selo(SELO_CLASSIFICADA, ROTULO_CRITICIDADE_CLASSIFICADA as Record<string, string>, criticidade)
 }
-
 export function EnquadramentoBadge({ enquadramento }: { enquadramento: string }) {
-  const cor = enquadramentoCor[enquadramento] ?? enquadramentoCor.ENQUADRADO
-  return <Badge texto={(ROTULO_ENQUADRAMENTO as Record<string, string>)[enquadramento] ?? enquadramento} cor={cor.texto} fundo={cor.fundo} />
+  return selo(SELO_ENQUADRAMENTO, ROTULO_ENQUADRAMENTO as Record<string, string>, enquadramento)
 }

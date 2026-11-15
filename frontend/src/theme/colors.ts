@@ -14,10 +14,10 @@
 const v = (nome: string) => `var(--${nome})`
 
 export const marca = {
-  primaria: '#001751',
-  secundaria: '#1B1489',
-  violeta: '#7C3AED',
-  dourado: '#DFBF7D',
+  primaria: 'var(--marinho)',
+  secundaria: 'var(--royal)',
+  violeta: 'var(--roxo)',
+  dourado: 'var(--ouro)',
 } as const
 
 export const risco = {
@@ -81,4 +81,14 @@ export const statusPlanoCor: Record<string, { texto: string; fundo: string }> = 
 
 // Paleta neutra para gráficos sem significado de risco (gerente, plataforma,
 // produto, setor, grupo) — tons da marca, nunca as cores semânticas acima.
-export const graficoPaleta = ['#7C3AED', '#DFBF7D', '#60A5FA', '#A78BFA', '#2DD4BF', '#818CF8', '#F0ABFC', '#94A3B8']
+// Padrão V26: só tokens (o dourado é reservado a "onde você está").
+export const graficoPaleta = [
+  'var(--info)',
+  'var(--roxo)',
+  'var(--gelo)',
+  'color-mix(in srgb, var(--roxo) 55%, var(--gelo))',
+  'color-mix(in srgb, var(--info) 50%, var(--royal))',
+  'color-mix(in srgb, var(--gelo) 55%, var(--royal))',
+  'color-mix(in srgb, var(--roxo) 50%, var(--info))',
+  'var(--neutro)',
+]

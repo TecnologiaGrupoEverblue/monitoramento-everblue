@@ -44,7 +44,7 @@ export default function GraficoPizza({
           <li key={d.chave}>
             <button
               type="button"
-              className="flex min-h-[40px] w-full items-center gap-2 rounded-lg px-2 text-left hover:bg-[var(--cor-fundo-recuado)]"
+              className="flex min-h-[40px] w-full items-center gap-2 rounded-[var(--raio-campo)] px-2 text-left hover:bg-[var(--cor-fundo-recuado)]"
               onClick={() => onClickFatia?.(d.chave)}
             >
               <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: cores[d.chave] ?? 'var(--cor-inativo)' }} aria-hidden="true" />

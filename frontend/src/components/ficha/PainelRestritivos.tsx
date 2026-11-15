@@ -72,7 +72,7 @@ export default function PainelRestritivos({
       className="xl:col-span-2"
       acao={
         podeEditar && semanaRef ? (
-          <button type="button" onClick={() => setEditando(true)} className="botao-secundario px-2.5 py-1 text-xs">
+          <button type="button" onClick={() => setEditando(true)} className="botao botao-secundario px-2.5 py-1 text-xs">
             Lançar / corrigir ({formatarData(semanaRef)})
           </button>
         ) : undefined
@@ -89,7 +89,7 @@ export default function PainelRestritivos({
             {anterior ? ` comparada a ${formatarData(anterior.semanaRef)}` : ' (sem posição anterior para comparar)'}
           </p>
           {/* Três colunas que cabem em 360 px: anterior → atual na mesma célula. */}
-          <table className="w-full text-sm">
+          <table className="tabela w-full text-sm">
             <thead className="text-[11px]" style={{ color: 'var(--cor-texto-secundario)' }}>
               <tr>
                 <th className="py-1 text-left">Tipo</th>
@@ -185,15 +185,15 @@ function ModalRestritivos({
       aoFechar={() => aoFechar(gravado)}
       rodape={
         gravado ? (
-          <button type="button" className="botao-primario" onClick={() => aoFechar(gravado)}>
+          <button type="button" className="botao botao-primario" onClick={() => aoFechar(gravado)}>
             Fechar
           </button>
         ) : (
           <>
-            <button type="button" className="botao-secundario" onClick={() => aoFechar(null)} disabled={salvando}>
+            <button type="button" className="botao botao-secundario" onClick={() => aoFechar(null)} disabled={salvando}>
               Cancelar
             </button>
-            <button type="button" className="botao-primario" onClick={() => void salvar()} disabled={salvando}>
+            <button type="button" className="botao botao-primario" onClick={() => void salvar()} disabled={salvando}>
               {salvando ? 'Gravando…' : 'Gravar'}
             </button>
           </>
@@ -204,12 +204,8 @@ function ModalRestritivos({
         {mensagem && (
           <p
             role={mensagem.tipo === 'erro' ? 'alert' : 'status'}
-            className="border-l-2 p-2 text-xs"
+            className={`aviso ${mensagem.tipo === 'erro' ? 'aviso-erro' : 'aviso-alerta'}`}
             data-mensagem-restritivos
-            style={{
-              borderColor: mensagem.tipo === 'erro' ? 'var(--cor-critico)' : 'var(--cor-atencao)',
-              backgroundColor: mensagem.tipo === 'erro' ? 'var(--cor-critico-fundo)' : 'var(--cor-atencao-fundo)',
-            }}
           >
             {mensagem.texto}
           </p>

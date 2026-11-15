@@ -1,106 +1,100 @@
 import type { ReactNode } from 'react'
 import { formatarVariacao } from '../../utils/formatters'
+import { NumeroAnimado } from './NumeroAnimado'
 
+/** Cartão do padrão V26 (sem sombra; contorno completo). */
 export function Painel({ titulo, acao, children, className }: { titulo?: string; acao?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <div className={`rounded-xl border bg-[var(--cor-superficie)] p-4 backdrop-blur-md ${className ?? ''}`} style={{ borderColor: 'var(--cor-borda)' }}>
+    <section className={`cartao min-w-0 ${className ?? ''}`}>
       {titulo && (
-        <div className="mb-3 flex items-center justify-between border-b pb-2" style={{ borderColor: 'var(--cor-borda)' }}>
-          <h3 className="text-[13px] font-semibold tracking-wide" style={{ color: 'var(--cor-texto-secundario)' }}>
-            {titulo}
-          </h3>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="cartao-titulo !mb-0">{titulo}</h2>
           {acao}
         </div>
       )}
       {children}
-    </div>
+    </section>
   )
 }
 
-/** Número-herói — reservado para UM único indicador por tela (o mais importante).
- * É o único lugar, além do menu ativo, onde a tipografia editorial em tamanho
- * grande aparece: gaste esse destaque com parcimônia. */
+type Formatador = (n: number) => string
+
+/** Indicador clicável é botão; sem ação é só um bloco (nada de botão desabilitado). */
+function Caixa({ onClick, className, children }: { onClick?: () => void; className: string; children: ReactNode }) {
+  return onClick ? (
+    <button type="button" onClick={onClick} className={`${className} cursor-pointer hover:bg-white/5`}>
+      {children}
+    </button>
+  ) : (
+    <div className={className}>{children}</div>
+  )
+}
+const variacaoPior = (positivo: boolean) => (positivo ? 'var(--erro)' : 'var(--sucesso)')
+
+/** Número-herói — UM por tela (o indicador mais importante), contando até o valor. */
 export function NumeroHero({
   titulo,
   valor,
+  formatar,
   contexto,
   variacao,
   onClick,
-  escuro,
 }: {
   titulo: string
-  valor: string
+  valor: number
+  formatar: Formatador
   contexto?: string
   variacao?: { texto: string; positivo: boolean }
   onClick?: () => void
-  /** Fundo escuro com glow da marca (ex.: dentro de um contêiner `.fundo-glow`) — troca as cores de texto para branco/dourado. */
-  escuro?: boolean
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={!onClick}
-      className={`flex flex-col items-start gap-1 border-b pb-5 pt-1 text-left ${onClick ? 'cursor-pointer group' : ''}`}
-      style={{ borderColor: escuro ? 'rgba(255,255,255,0.15)' : 'var(--cor-borda-forte)' }}
-    >
-      <span className="text-xs font-medium" style={{ color: escuro ? 'rgba(255,255,255,0.65)' : 'var(--cor-texto-secundario)' }}>
-        {titulo}
-      </span>
-      <span className="fonte-editorial numeros-tabulares text-5xl leading-none font-semibold tracking-tight" style={{ color: escuro ? 'var(--cor-acento-claro)' : 'var(--cor-primaria)' }}>
-        {valor}
-      </span>
+    <Caixa onClick={onClick} className="indicador w-full text-left">
+      <span className="indicador-rotulo">{titulo}</span>
+      <NumeroAnimado valor={valor} formatar={formatar} className="font-[family-name:var(--font-titulo)] text-4xl leading-tight font-extrabold sm:text-5xl" />
       {(contexto || variacao) && (
-        <span className="mt-1 text-xs" style={{ color: escuro ? 'rgba(255,255,255,0.65)' : 'var(--cor-texto-secundario)' }}>
+        <span className="text-xs" style={{ color: 'var(--texto-apagado)' }}>
           {variacao && (
-            <span className="numeros-tabulares font-medium" style={{ color: variacao.positivo ? 'var(--cor-critico)' : (escuro ? '#7FE0B0' : 'var(--cor-normal)') }}>
+            <span className="numeros-tabulares font-semibold" style={{ color: variacaoPior(variacao.positivo) }}>
               {variacao.texto}{' '}
             </span>
           )}
           {contexto}
         </span>
       )}
-    </button>
+    </Caixa>
   )
 }
 
+/** Indicador (V26). `valor` numérico + `formatar` conta até o valor; texto
+ * ("Não informado") aparece como veio. Situação = contorno completo. */
 export function KpiCard({
   titulo,
   valor,
+  formatar,
   valorAnterior,
   formatoVariacao = 'moeda',
   onClick,
   destaque,
 }: {
   titulo: string
-  valor: string
+  valor: number | string
+  formatar?: Formatador
   valorAnterior?: { atual: number; anterior: number }
   formatoVariacao?: 'moeda' | 'percentual' | 'numero'
   onClick?: () => void
   destaque?: 'normal' | 'atencao' | 'critico'
 }) {
   const variacao = valorAnterior ? formatarVariacao(valorAnterior.atual, valorAnterior.anterior) : null
-  const corValor = destaque === 'critico' ? 'var(--cor-critico)' : destaque === 'atencao' ? 'var(--cor-atencao)' : 'var(--cor-texto-primario)'
-
+  const situacao = destaque === 'critico' ? 'cartao-erro' : destaque === 'atencao' ? 'cartao-alerta' : ''
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={!onClick}
-      className={`flex w-full flex-col gap-1 border-b py-3 pr-3 text-left ${onClick ? 'cursor-pointer hover:bg-[var(--cor-fundo-recuado)]' : ''}`}
-      style={{ borderColor: 'var(--cor-borda)' }}
-    >
-      <span className="text-[12.5px]" style={{ color: 'var(--cor-texto-secundario)' }}>
-        {titulo}
-      </span>
-      <span className="fonte-editorial numeros-tabulares text-xl font-semibold" style={{ color: corValor }}>
-        {valor}
-      </span>
+    <Caixa onClick={onClick} className={`indicador h-full w-full text-left ${situacao}`}>
+      <span className="indicador-rotulo">{titulo}</span>
+      <span className="indicador-valor">{typeof valor === 'number' && formatar ? <NumeroAnimado valor={valor} formatar={formatar} /> : valor}</span>
       {variacao && formatoVariacao === 'moeda' && (
-        <span className="numeros-tabulares text-[11px] font-medium" style={{ color: variacao.positivo ? 'var(--cor-critico)' : 'var(--cor-normal)' }}>
+        <span className="indicador-detalhe numeros-tabulares" style={{ color: variacaoPior(variacao.positivo) }}>
           {variacao.texto} vs. semana anterior
         </span>
       )}
-    </button>
+    </Caixa>
   )
 }

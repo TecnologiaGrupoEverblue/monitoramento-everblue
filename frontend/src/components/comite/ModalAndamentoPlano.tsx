@@ -61,26 +61,26 @@ export default function ModalAndamentoPlano({ plano, nomeCliente, aoFechar }: { 
       aoFechar={() => aoFechar(null)}
       rodape={
         <>
-          <button type="button" className="botao-secundario" onClick={() => aoFechar(null)} disabled={salvando}>
+          <button type="button" className="botao botao-secundario" onClick={() => aoFechar(null)} disabled={salvando}>
             Cancelar
           </button>
           {concluido ? (
-            <button type="button" className="botao-secundario" onClick={() => salvar('reabrir')} disabled={salvando}>
+            <button type="button" className="botao botao-secundario" onClick={() => salvar('reabrir')} disabled={salvando}>
               Reabrir plano
             </button>
           ) : (
-            <button type="button" className="botao-secundario" onClick={() => salvar('concluir')} disabled={salvando}>
+            <button type="button" className="botao botao-secundario" onClick={() => salvar('concluir')} disabled={salvando}>
               Concluir plano
             </button>
           )}
-          <button type="button" className="botao-primario" onClick={() => salvar('salvar')} disabled={salvando}>
+          <button type="button" className="botao botao-primario" onClick={() => salvar('salvar')} disabled={salvando}>
             {salvando ? 'Salvando…' : 'Salvar andamento'}
           </button>
         </>
       }
     >
       <div className="flex flex-col gap-3 text-sm">
-        <div className="border-l-2 p-2.5" style={{ borderColor: 'var(--cor-acao)', backgroundColor: 'var(--cor-fundo-recuado)' }}>
+        <div className="rounded-[var(--raio-cartao)] border p-2.5" style={{ borderColor: 'var(--linha)', backgroundColor: 'var(--cor-fundo-recuado)' }}>
           <p className="text-[11px] font-semibold uppercase" style={{ color: 'var(--cor-texto-secundario)' }}>
             Decisão
           </p>
@@ -132,7 +132,7 @@ export default function ModalAndamentoPlano({ plano, nomeCliente, aoFechar }: { 
           Prazo vencido sem conclusão marca o plano como <strong>atrasado</strong> automaticamente e o coloca na pauta do próximo comitê.
         </p>
         {erro && (
-          <p role="alert" className="border-l-2 p-2 text-xs" style={{ borderColor: 'var(--cor-critico)', backgroundColor: 'var(--cor-critico-fundo)', color: 'var(--cor-critico)' }}>
+          <p role="alert" className="aviso aviso-erro">
             {erro}
           </p>
         )}

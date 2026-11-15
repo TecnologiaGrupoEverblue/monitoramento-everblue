@@ -1,4 +1,4 @@
-import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 
 /**
  * Lista que se adapta à tela: tabela a partir de 768 px e cartões no celular
@@ -44,6 +44,20 @@ export function TabelaResponsiva<T>({
   /** Nome da lista para leitores de tela. */
   rotulo: string
 }) {
+  // Quando a tabela não cabe e rola para o lado, a área de rolagem entra na
+  // ordem do Tab (quem usa teclado também precisa rolar) — só nesse caso.
+  const caixa = useRef<HTMLDivElement>(null)
+  const [rola, setRola] = useState(false)
+  useLayoutEffect(() => {
+    const el = caixa.current
+    if (!el) return
+    const medir = () => setRola(el.scrollWidth > el.clientWidth + 1)
+    medir()
+    const obs = new ResizeObserver(medir)
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [linhas.length])
+
   if (linhas.length === 0) return <p className="py-10 text-center text-sm" style={{ color: 'var(--cor-texto-secundario)' }}>{vazio}</p>
 
   const teclado = (linha: T) => (e: KeyboardEvent) => {
@@ -53,6 +67,15 @@ export function TabelaResponsiva<T>({
       aoClicar(linha)
     }
   }
+  // Clique num controle dentro da linha (campo, botão, link) é do controle,
+  // não abre a linha — mesmo que a coluna não esteja marcada como `acao`.
+  const clique = (linha: T) => (e: MouseEvent) => {
+    if (!aoClicar) return
+    const alvo = e.target as HTMLElement
+    const controle = alvo.closest('input, textarea, select, button, a, label, [role="button"]')
+    if (controle && controle !== e.currentTarget && (e.currentTarget as HTMLElement).contains(controle)) return
+    aoClicar(linha)
+  }
   const principal = colunas.find((c) => c.principal) ?? colunas[0]
   const demais = colunas.filter((c) => c !== principal && !c.acao)
   const acoes = colunas.filter((c) => c.acao)
@@ -60,12 +83,16 @@ export function TabelaResponsiva<T>({
   return (
     <>
       {/* Tabela: 768 px ou mais */}
-      <div className="hidden overflow-x-auto border md:block" style={{ borderColor: 'var(--cor-borda)', backgroundColor: 'var(--cor-superficie-solida)' }}>
-        <table className="w-full text-[13px]" aria-label={rotulo}>
-          <thead className="border-b text-[12px] font-medium" style={{ color: 'var(--cor-texto-secundario)', borderColor: 'var(--cor-borda-forte)' }}>
+      <div
+        ref={caixa}
+        className="tabela-caixa hidden md:block"
+        {...(rola ? { tabIndex: 0, role: 'region', 'aria-label': `${rotulo} (role para o lado)` } : {})}
+      >
+        <table className="tabela" aria-label={rotulo}>
+          <thead>
             <tr>
               {colunas.map((c) => (
-                <th key={c.chave} scope="col" className={`px-3 py-2.5 align-bottom ${c.alinhar === 'right' ? 'text-right' : 'text-left'} ${c.ocultar ? OCULTAR[c.ocultar] : ''}`}>
+                <th key={c.chave} scope="col" className={`align-bottom ${c.alinhar === 'right' ? 'text-right' : 'text-left'} ${c.ocultar ? OCULTAR[c.ocultar] : ''}`}>
                   {c.acao ? <span className="sr-only">{c.titulo}</span> : c.titulo}
                 </th>
               ))}
@@ -75,16 +102,16 @@ export function TabelaResponsiva<T>({
             {linhas.map((l) => (
               <tr
                 key={chave(l)}
-                className={`border-t align-top ${aoClicar ? 'cursor-pointer hover:bg-[var(--cor-fundo-recuado)] focus-visible:bg-[var(--cor-fundo-recuado)]' : ''}`}
-                style={{ borderColor: 'var(--cor-borda)', ...estiloLinha?.(l) }}
-                onClick={aoClicar ? () => aoClicar(l) : undefined}
+                className={`align-top ${aoClicar ? 'cursor-pointer hover:bg-white/5 focus-visible:bg-white/5' : ''}`}
+                style={estiloLinha?.(l)}
+                onClick={aoClicar ? clique(l) : undefined}
                 onKeyDown={teclado(l)}
                 tabIndex={aoClicar ? 0 : undefined}
               >
                 {colunas.map((c) => (
                   <td
                     key={c.chave}
-                    className={`px-3 py-2.5 ${c.alinhar === 'right' ? 'text-right' : 'text-left'} ${c.ocultar ? OCULTAR[c.ocultar] : ''} ${c.classe ?? ''}`}
+                    className={`${c.alinhar === 'right' ? 'numero' : 'text-left'} ${c.ocultar ? OCULTAR[c.ocultar] : ''} ${c.classe ?? ''}`}
                     onClick={c.acao ? (e) => e.stopPropagation() : undefined}
                   >
                     {c.render(l)}
@@ -101,9 +128,9 @@ export function TabelaResponsiva<T>({
         {linhas.map((l) => (
           <li
             key={chave(l)}
-            className={`rounded-xl border p-3 ${aoClicar ? 'cursor-pointer active:bg-[var(--cor-fundo-recuado)]' : ''}`}
-            style={{ borderColor: 'var(--cor-borda)', backgroundColor: 'var(--cor-superficie-solida)', ...estiloLinha?.(l) }}
-            onClick={aoClicar ? () => aoClicar(l) : undefined}
+            className={`cartao ${aoClicar ? 'cursor-pointer active:bg-white/5' : ''}`}
+            style={estiloLinha?.(l)}
+            onClick={aoClicar ? clique(l) : undefined}
             onKeyDown={teclado(l)}
             tabIndex={aoClicar ? 0 : undefined}
           >
@@ -111,13 +138,15 @@ export function TabelaResponsiva<T>({
               {principal.render(l)}
             </div>
             {demais.length > 0 && (
-              <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[12.5px]">
+              <dl className="mt-2 flex flex-col text-[13px]">
                 {demais.map((c) => (
-                  <div key={c.chave} className="min-w-0">
-                    <dt className="text-[11px]" style={{ color: 'var(--cor-texto-secundario)' }}>
+                  <div key={c.chave} className="flex min-w-0 items-start justify-between gap-3 border-t py-1.5 first:border-t-0" style={{ borderColor: 'var(--linha)' }}>
+                    <dt className="shrink-0 text-xs" style={{ color: 'var(--texto-apagado)' }}>
                       {c.titulo}
                     </dt>
-                    <dd className="min-w-0 break-words">{c.render(l)}</dd>
+                    <dd className="min-w-0 break-words text-right" style={{ color: 'var(--texto-suave)' }}>
+                      {c.render(l)}
+                    </dd>
                   </div>
                 ))}
               </dl>

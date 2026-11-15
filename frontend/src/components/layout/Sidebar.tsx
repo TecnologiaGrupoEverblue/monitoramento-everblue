@@ -1,161 +1,158 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import {
-  Camera,
-  ClipboardList,
-  DoorOpen,
-  FileSignature,
-  FolderOpen,
-  History,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  Scale,
-  Settings,
-  ShieldCheck,
-  ShieldAlert,
-  Users,
-  X,
-  type LucideIcon,
-} from 'lucide-react'
+import { LogOut, X } from 'lucide-react'
 import { useSessao } from '../../contexts/SessaoContext'
-import { sessaoRepository } from '../../repositories'
+import { Avatar } from './Avatar'
+import { GRUPOS, itensVisiveis, type ItemMenu } from './navegacao'
 
-/** `gestao`: só Administrador, Diretoria e Gerente (perfil da Intranet). O
- * servidor bloqueia também; aqui só some do menu. */
-const ITENS_MENU: { rota: string; label: string; icone: LucideIcon; gestao?: boolean }[] = [
-  { rota: '/', label: 'Dashboard Executivo', icone: LayoutDashboard },
-  { rota: '/monitoramento', label: 'Clientes em Monitoramento', icone: ShieldAlert },
-  { rota: '/saida-de-risco', label: 'Saída de Risco', icone: DoorOpen },
-  { rota: '/juridico', label: 'Jurídico', icone: Scale },
-  { rota: '/planos-de-acao', label: 'Planos de Ação', icone: ClipboardList },
-  { rota: '/gerentes-plataformas', label: 'Gerentes e Plataformas', icone: Users },
-  { rota: '/comites', label: 'Comitês e Atas', icone: FileSignature },
-  { rota: '/historico', label: 'Histórico', icone: History },
-  { rota: '/foto-bitfin', label: 'Foto do Bitfin', icone: Camera, gestao: true },
-  { rota: '/mapa-garantias', label: 'Mapa de Garantias', icone: ShieldCheck, gestao: true },
-  { rota: '/arquivos', label: 'Central de Arquivos', icone: FolderOpen },
-  { rota: '/cadastros', label: 'Parâmetros', icone: Settings, gestao: true },
-]
+const BRASAO = { '--brasao': 'url(/marca/everblue-brasao-escudo.png)' } as CSSProperties
 
-function Avatar({ nome, temFoto }: { nome: string; temFoto: boolean }) {
-  const [falhou, setFalhou] = useState(false)
-  const iniciais = nome
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join('')
-  return (
-    <div className="relative flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#1B1489] to-[#7C3AED] text-sm font-bold text-white">
-      {temFoto && !falhou ? (
-        <img src={sessaoRepository.urlFoto} alt={`Foto de ${nome}`} className="h-full w-full object-cover" onError={() => setFalhou(true)} />
-      ) : (
-        iniciais || '?'
-      )}
-    </div>
-  )
-}
-
-function secaoDe(caminho: string): string | null {
-  if (caminho === '/') return '/'
-  const item = ITENS_MENU.find((i) => i.rota !== '/' && (caminho === i.rota || caminho.startsWith(`${i.rota}/`)))
-  if (item) return item.rota
-  return caminho === '/importacao' ? '/foto-bitfin' : null
-}
-
-export default function Sidebar({ aberto, aoFechar, aoAlternar }: { aberto: boolean; aoFechar: () => void; aoAlternar: () => void }) {
+/**
+ * Menu lateral do Padrão Visual V26: ícone com o nome embaixo (88px; 76px no
+ * tablet), brasão branco no topo na altura do cabeçalho (leva ao Início),
+ * linhas finas entre Dia a dia / Negócios / Administração e Parâmetros fixo
+ * no rodapé. No celular vira gaveta, com o logo completo branco e quem está
+ * conectado. Só mostra o que a pessoa pode abrir (o servidor também recusa).
+ */
+export default function Sidebar({ aberto, aoFechar, secaoAtual }: { aberto: boolean; aoFechar: () => void; secaoAtual: string }) {
   const { usuario, sair } = useSessao()
   const local = useLocation()
-  // Seção marcada no menu: a da rota atual; em páginas de detalhe (ficha do
-  // cliente) continua marcada a seção de onde a pessoa veio.
-  const secaoDaRota = secaoDe(local.pathname)
-  const [secaoAnterior, setSecaoAnterior] = useState('/')
-  if (secaoDaRota && secaoDaRota !== secaoAnterior) setSecaoAnterior(secaoDaRota)
-  const secaoAtual = secaoDaRota ?? secaoAnterior
+  const itens = itensVisiveis(usuario.acessoGestao)
+  const doMeio = itens.filter((i) => !i.rodape)
+  const rodape = itens.filter((i) => i.rodape)
+  const gaveta = useRef<HTMLElement>(null)
 
+  // Fecha a gaveta ao navegar.
   useEffect(() => {
     aoFechar()
-    // fecha o menu móvel ao navegar
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [local.pathname])
 
+  // Gaveta aberta: trava a rolagem, foco entra, Esc fecha.
   useEffect(() => {
-    document.body.style.overflow = aberto ? 'hidden' : ''
+    if (!aberto) return
+    const anterior = document.activeElement as HTMLElement | null
+    document.body.style.overflow = 'hidden'
+    gaveta.current?.focus()
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && aoFechar()
+    document.addEventListener('keydown', tecla)
     return () => {
       document.body.style.overflow = ''
+      document.removeEventListener('keydown', tecla)
+      anterior?.focus?.()
     }
-  }, [aberto])
+  }, [aberto, aoFechar])
+
+  const itemTrilho = (item: ItemMenu) => {
+    const Icone = item.icone
+    const ativo = item.rota === secaoAtual
+    return (
+      <NavLink
+        key={item.rota}
+        to={item.rota}
+        end={item.rota === '/'}
+        title={item.nome}
+        aria-label={item.nome}
+        aria-current={ativo ? 'page' : undefined}
+        data-ativo={ativo || undefined}
+        className={`menu-item ${ativo ? 'ativo' : ''}`}
+      >
+        <Icone aria-hidden="true" />
+        <span>{item.curto}</span>
+      </NavLink>
+    )
+  }
 
   return (
     <>
-      <button
-        className="sem-impressao fixed left-4 top-2.5 z-50 flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-[#0a1640] text-white shadow-lg lg:hidden"
-        onClick={aoAlternar}
-        aria-label="Menu"
-        aria-expanded={aberto}
-        aria-controls="menu-lateral"
-      >
-        {aberto ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-      </button>
-      {aberto && <div className="fixed inset-0 z-40 bg-black/60 lg:hidden" onClick={aoFechar} aria-hidden="true" />}
-
-      <aside
-        id="menu-lateral"
-        className={`sem-impressao fixed inset-y-0 left-0 z-40 flex h-dvh max-h-dvh w-[min(280px,86vw)] flex-col overflow-hidden border-r border-white/5 bg-[#0a1030]/95 backdrop-blur-md transition-transform duration-300 lg:w-[240px] ${
-          aberto ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        }`}
-      >
-        <div className="p-5 pb-2">
-          <NavLink to="/" className="flex items-center gap-2">
-            <img src="/marca/everblue-logo-v2.png" alt="Everblue Grupo" className="h-10 w-[160px] object-contain object-left" />
+      {/* Trilho: tablet e computador */}
+      <aside className="menu-lateral sem-impressao fixed inset-y-0 left-0 z-40 hidden md:flex" style={BRASAO} aria-label="Menu">
+        <div className="menu-logo">
+          <NavLink to="/" aria-label="Início — Dashboard Executivo" title="Início">
+            <span className="brasao block" />
           </NavLink>
         </div>
-
-        <div className="mx-3 mt-3 rounded-xl border border-white/10 bg-white/[0.04] p-3">
-          <div className="flex items-center gap-3">
-            <Avatar nome={usuario.nome} temFoto={usuario.temFoto} />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-white" title={usuario.nome}>
-                {usuario.nome}
-              </p>
-              <p className="truncate text-xs text-white/50" title={usuario.departamento ?? usuario.cargo ?? usuario.email}>
-                {usuario.departamento ?? usuario.cargo ?? usuario.email}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 py-4" aria-label="Menu principal">
-          {ITENS_MENU.filter((item) => !item.gestao || usuario.acessoGestao).map((item, indice) => {
-            const Icone = item.icone
-            const inicio = indice === 0
-            const ativo = item.rota === secaoAtual
+        <nav className="menu-lista" aria-label="Menu principal">
+          {GRUPOS.map((grupo, i) => {
+            const doGrupo = doMeio.filter((it) => it.grupo === grupo)
+            if (doGrupo.length === 0) return null
             return (
-              <NavLink
-                key={item.rota}
-                to={item.rota}
-                end={item.rota === '/'}
-                data-ativo={ativo || undefined}
-                className={`relative flex items-center gap-3 rounded-lg border px-3 py-2.5 text-sm font-medium transition-all duration-200 ${inicio ? 'mb-2' : ''} ${
-                  ativo
-                    ? 'border-[#DFBF7D]/45 bg-white/[0.12] text-white shadow-sm'
-                    : inicio
-                      ? 'border-white/10 bg-white/[0.04] text-white/75 hover:border-[#DFBF7D]/35 hover:bg-white/10 hover:text-white'
-                      : 'border-transparent text-white/60 hover:bg-white/5 hover:text-white'
-                }`}
-              >
-                <Icone className="h-5 w-5 flex-shrink-0" style={ativo ? { color: '#DFBF7D' } : undefined} />
-                <span className="leading-tight">{item.label}</span>
-              </NavLink>
+              <div key={grupo} className="contents" role="group" aria-label={grupo}>
+                {i > 0 && <span className="menu-divisao" aria-hidden="true" />}
+                {doGrupo.map(itemTrilho)}
+              </div>
             )
           })}
         </nav>
+        {rodape.length > 0 && (
+          <nav className="menu-rodape" aria-label="Configurações">
+            {rodape.map(itemTrilho)}
+          </nav>
+        )}
+      </aside>
 
-        <div className="border-t border-white/10 p-4">
-          <button onClick={() => void sair()} className="flex w-full items-center gap-2 px-1 text-sm text-white/50 transition-colors hover:text-white">
-            <LogOut className="h-4 w-4" />
-            <span>Sair</span>
+      {/* Gaveta: celular */}
+      {aberto && <div className="fixed inset-0 z-40 bg-black/60 md:hidden" onClick={aoFechar} aria-hidden="true" />}
+      <aside
+        id="menu-gaveta"
+        ref={gaveta}
+        tabIndex={-1}
+        aria-label="Menu"
+        aria-hidden={!aberto}
+        inert={!aberto}
+        className={`sem-impressao fixed inset-y-0 left-0 z-50 flex w-[min(300px,86vw)] flex-col outline-none transition-transform duration-300 md:hidden ${aberto ? 'translate-x-0' : '-translate-x-full'}`}
+        style={{ background: 'linear-gradient(180deg, var(--menu-topo), var(--menu-base))', boxShadow: aberto ? 'var(--sombra-painel)' : undefined }}
+      >
+        <div className="flex h-[var(--altura-cabecalho)] items-center justify-between border-b px-4" style={{ borderColor: 'rgba(255,255,255,.08)' }}>
+          <NavLink to="/" aria-label="Início — Dashboard Executivo">
+            <img src="/marca/everblue-logo-v2.png" alt="Everblue Grupo" className="h-9 w-[150px] object-contain object-left brightness-0 invert" />
+          </NavLink>
+          <button type="button" onClick={aoFechar} className="flex h-11 w-11 items-center justify-center rounded-[var(--raio-campo)] text-white hover:bg-white/10" aria-label="Fechar menu">
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+        <div className="flex items-center gap-3 border-b px-4 py-3" style={{ borderColor: 'rgba(255,255,255,.08)' }}>
+          <Avatar nome={usuario.nome} temFoto={usuario.temFoto} tamanho={40} />
+          <div className="min-w-0 text-left">
+            <p className="truncate text-sm font-semibold">{usuario.nome}</p>
+            <p className="truncate text-xs" style={{ color: 'var(--texto-apagado)' }}>
+              {usuario.departamento ?? usuario.cargo ?? usuario.email}
+            </p>
+          </div>
+        </div>
+        <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2" aria-label="Menu principal (celular)">
+          {GRUPOS.map((grupo) => {
+            const doGrupo = itens.filter((it) => it.grupo === grupo)
+            if (doGrupo.length === 0) return null
+            return (
+              <div key={grupo} className="py-1">
+                <p className="px-2 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--texto-apagado)' }}>
+                  {grupo}
+                </p>
+                {doGrupo.map((item) => {
+                  const Icone = item.icone
+                  const ativo = item.rota === secaoAtual
+                  return (
+                    <NavLink
+                      key={item.rota}
+                      to={item.rota}
+                      end={item.rota === '/'}
+                      aria-current={ativo ? 'page' : undefined}
+                      data-ativo={ativo || undefined}
+                      className={`flex min-h-[var(--alvo-toque)] items-center gap-3 rounded-[var(--raio-campo)] border border-transparent px-3 text-sm font-semibold ${ativo ? 'ativo' : 'text-white/80 hover:bg-white/[0.08] hover:text-white'}`}
+                    >
+                      <Icone className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
+                      {item.nome}
+                    </NavLink>
+                  )
+                })}
+              </div>
+            )
+          })}
+        </nav>
+        <div className="border-t p-3" style={{ borderColor: 'rgba(255,255,255,.09)' }}>
+          <button type="button" onClick={() => void sair()} className="botao botao-secundario w-full">
+            <LogOut className="h-4 w-4" aria-hidden="true" /> Sair
           </button>
         </div>
       </aside>

@@ -32,3 +32,8 @@ coverage/
 Thumbs.db
 .vscode/
 .idea/
+
+# E2E (Playwright)
+frontend/e2e/.sessao
+frontend/test-results/
+frontend/playwright-report/

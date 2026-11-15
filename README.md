@@ -75,6 +75,17 @@ npm run verify           # typecheck + lint + testes + build
 ```
 
 Testes de integração do banco usam `TESTE_DATABASE_URL` (base descartável).
+O `verify` também roda os testes de componente do front (Vitest + jsdom).
+
+Testes de ponta a ponta (1.5.0) — telas reais em 360, 768, 1024 e 1440 px, com
+auditoria de acessibilidade WCAG 2.2 AA (axe), rolagem horizontal, erros de
+console, estabilidade visual (CLS) e as jornadas do checklist. Sobem sozinhos a
+API local (banco `emon_dev` **recriado**, MinIO em memória, Bitfin falso) e o Vite:
+
+```bash
+npx playwright install chromium            # primeira vez na máquina
+DEV_DATABASE_URL=postgresql://usuario:senha@localhost/emon_dev npm run test:e2e -w @monitoramento/web
+```
 
 ## Regras que não se negociam
 

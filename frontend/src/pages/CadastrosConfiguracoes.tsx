@@ -7,6 +7,7 @@ import { esquemaValorRegra } from '@monitoramento/dominio'
 import { Painel } from '../components/ui/Card'
 import { TabelaResponsiva } from '../components/ui/TabelaResponsiva'
 import { Carregando, ErroCarga } from '../components/ui/EstadoCarga'
+import { GravidadeBadge } from '../components/ui/Badges'
 import { cadastrosRepository, configRepository } from '../repositories'
 import { consultas, invalidar } from '../consultas'
 import { useSessao } from '../contexts/SessaoContext'
@@ -117,7 +118,7 @@ export default function CadastrosConfiguracoes() {
 
   const erroCarga = todas.find((q) => q.error)?.error
   if (erroCarga) return <ErroCarga erro={erroCarga} aoTentarDeNovo={() => void Promise.all(todas.map((q) => q.refetch()))} />
-  if (todas.some((q) => q.isPending)) return <Carregando />
+  if (todas.some((q) => q.isPending)) return <Carregando forma="cartoes" />
 
   return (
     <div className="flex flex-col gap-6">
@@ -159,7 +160,7 @@ export default function CadastrosConfiguracoes() {
                   </>
                 ),
               },
-              { chave: 'gravidade', titulo: 'Gravidade sugerida', classe: 'text-xs font-semibold', render: (c) => c.gravidadeSugerida },
+              { chave: 'gravidade', titulo: 'Gravidade sugerida', render: (c) => <GravidadeBadge gravidade={c.gravidadeSugerida} /> },
               {
                 chave: 'ativo',
                 titulo: 'Ativo',
@@ -220,7 +221,7 @@ export default function CadastrosConfiguracoes() {
             <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 border-t py-1.5 first:border-t-0" style={{ borderColor: 'var(--cor-borda)' }}>
               <span>{c.nome}</span>
               <label className="alvo-toque flex items-center gap-2 text-xs">
-                <input type="checkbox" disabled={!ehAdmin} checked={c.apartada} onChange={(e) => alternarApartada(c.id, e.target.checked)} /> apartada
+                <input type="checkbox" className="h-4 w-4" disabled={!ehAdmin} checked={c.apartada} onChange={(e) => alternarApartada(c.id, e.target.checked)} /> apartada
               </label>
               <ErroCampo erro={erro} chave={c.id} />
             </li>
@@ -230,7 +231,7 @@ export default function CadastrosConfiguracoes() {
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
         <Painel titulo={`Grupos econômicos (${grupos.length})`}>
-          <ul className="max-h-64 overflow-y-auto text-sm">
+          <ul className="max-h-64 overflow-y-auto text-sm" tabIndex={0} aria-label={`Grupos econômicos (${grupos.length})`}>
             {grupos.map((g) => (
               <li key={g.id} className="border-t py-1.5 first:border-t-0" style={{ borderColor: 'var(--cor-borda)' }}>
                 {g.nome}

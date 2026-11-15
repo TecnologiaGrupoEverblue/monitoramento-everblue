@@ -12,21 +12,17 @@ import {
 } from '@monitoramento/dominio'
 import { DetalheArquivo } from '../components/arquivos/DetalheArquivo'
 import { EnvioArquivo } from '../components/arquivos/EnvioArquivo'
-import { COR_SITUACAO, ROTULO_FINALIDADE, ROTULO_SITUACAO } from '../components/arquivos/rotulos'
+import { SELO_SITUACAO, ROTULO_FINALIDADE, ROTULO_SITUACAO } from '../components/arquivos/rotulos'
 import { useSessao } from '../contexts/SessaoContext'
 import { arquivoRepository } from '../repositories'
 import { consultas, invalidar } from '../consultas'
+import { Carregando } from '../components/ui/EstadoCarga'
 
 const POR_PAGINA = 25
 const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR')
 
 function Situacao({ s }: { s: SituacaoArquivo }) {
-  const cor = COR_SITUACAO[s]
-  return (
-    <span className="inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ color: cor.texto, background: cor.fundo }}>
-      {ROTULO_SITUACAO[s]}
-    </span>
-  )
+  return <span className={`selo selo-${SELO_SITUACAO[s]}`}>{ROTULO_SITUACAO[s]}</span>
 }
 
 /**
@@ -71,7 +67,7 @@ export default function CentralArquivos() {
           </p>
         </div>
         {pode('analista') && (
-          <button type="button" className="botao-primario min-h-11 self-start sm:self-auto" onClick={() => setEnviando(true)}>
+          <button type="button" className="botao botao-primario min-h-11 self-start sm:self-auto" onClick={() => setEnviando(true)}>
             <Upload className="h-4 w-4" /> Enviar arquivo
           </button>
         )}
@@ -87,8 +83,7 @@ export default function CentralArquivos() {
               type="button"
               aria-pressed={ativo}
               onClick={() => mudar({ finalidade: ativo ? undefined : f })}
-              className="cartao-vidro min-h-11 p-3 text-left transition-colors hover:bg-white/5"
-              style={ativo ? { borderColor: 'var(--cor-acao)' } : undefined}
+              className={`cartao min-h-11 p-3 text-left transition-colors hover:bg-white/5 ${ativo ? 'selecionado' : ''}`}
             >
               <p className="text-xs" style={{ color: 'var(--cor-texto-secundario)' }}>
                 {ROTULO_FINALIDADE[f]}s
@@ -102,7 +97,7 @@ export default function CentralArquivos() {
         })}
       </div>
 
-      <div className="cartao-vidro grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="cartao grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="relative flex flex-col gap-1 text-xs sm:col-span-2 lg:col-span-1">
           <span style={{ color: 'var(--cor-texto-secundario)' }}>Buscar</span>
           <Search className="pointer-events-none absolute bottom-3 left-2.5 h-4 w-4" style={{ color: 'var(--cor-texto-terciario)' }} />
@@ -145,17 +140,15 @@ export default function CentralArquivos() {
       </div>
 
       {erro && (
-        <p role="alert" className="rounded-lg px-3 py-2 text-sm" style={{ color: 'var(--cor-critico)', background: 'var(--cor-critico-fundo)' }}>
+        <p role="alert" className="aviso aviso-erro">
           {erro}
         </p>
       )}
 
       {!pagina ? (
-        <p className="py-10 text-center text-sm" style={{ color: 'var(--cor-texto-secundario)' }} role="status">
-          Carregando…
-        </p>
+        <Carregando linhas={8} />
       ) : pagina.itens.length === 0 ? (
-        <div className="cartao-vidro flex flex-col items-center gap-2 py-12 text-center">
+        <div className="cartao flex flex-col items-center gap-2 py-12 text-center">
           <FileText className="h-8 w-8" style={{ color: 'var(--cor-texto-terciario)' }} />
           <p className="text-sm" style={{ color: 'var(--cor-texto-secundario)' }}>
             Nenhum arquivo encontrado com estes filtros.
@@ -164,8 +157,8 @@ export default function CentralArquivos() {
       ) : (
         <>
           {/* Desktop e tablet largo: tabela. */}
-          <div className="cartao-vidro hidden overflow-hidden md:block">
-            <table className="w-full table-fixed text-sm">
+          <div className="cartao hidden overflow-hidden md:block">
+            <table className="tabela w-full table-fixed text-sm">
               <thead>
                 <tr className="text-left text-xs" style={{ color: 'var(--cor-texto-secundario)' }}>
                   <th className="w-[38%] px-3 py-2 font-medium">Arquivo</th>
@@ -189,7 +182,7 @@ export default function CentralArquivos() {
           <ul className="flex flex-col gap-2 md:hidden">
             {pagina.itens.map((a) => (
               <li key={a.id}>
-                <button type="button" onClick={() => setAberto(a.id)} className="cartao-vidro flex w-full flex-col gap-1 p-3 text-left">
+                <button type="button" onClick={() => setAberto(a.id)} className="cartao flex w-full flex-col gap-1 p-3 text-left">
                   <span className="flex items-start justify-between gap-2">
                     <span className="min-w-0 break-all font-medium">{a.nomeOriginal}</span>
                     <Situacao s={a.situacao} />
@@ -210,10 +203,10 @@ export default function CentralArquivos() {
               {pagina.total.toLocaleString('pt-BR')} arquivo(s) · página {pagina.pagina} de {totalPaginas}
             </span>
             <span className="flex gap-2">
-              <button type="button" className="botao-secundario min-h-11 min-w-11" aria-label="Página anterior" disabled={pagina.pagina <= 1} onClick={() => setFiltro((f) => ({ ...f, pagina: (f.pagina ?? 1) - 1 }))}>
+              <button type="button" className="botao botao-secundario min-h-11 min-w-11" aria-label="Página anterior" disabled={pagina.pagina <= 1} onClick={() => setFiltro((f) => ({ ...f, pagina: (f.pagina ?? 1) - 1 }))}>
                 <ChevronLeft className="h-4 w-4" />
               </button>
-              <button type="button" className="botao-secundario min-h-11 min-w-11" aria-label="Próxima página" disabled={pagina.pagina >= totalPaginas} onClick={() => setFiltro((f) => ({ ...f, pagina: (f.pagina ?? 1) + 1 }))}>
+              <button type="button" className="botao botao-secundario min-h-11 min-w-11" aria-label="Próxima página" disabled={pagina.pagina >= totalPaginas} onClick={() => setFiltro((f) => ({ ...f, pagina: (f.pagina ?? 1) + 1 }))}>
                 <ChevronRight className="h-4 w-4" />
               </button>
             </span>
@@ -263,11 +256,11 @@ function Linha({ arquivo: a, aoAbrir }: { arquivo: ArquivoResumo; aoAbrir: () =>
       <td className="px-3 py-2">
         <span className="flex justify-end gap-1">
           {a.situacao !== 'EXPURGADO' && (
-            <a className="botao-secundario min-h-11 min-w-11 !px-2" href={arquivoRepository.urlConteudo(a.id)} aria-label={`Baixar ${a.nomeOriginal}`}>
+            <a className="botao botao-secundario min-h-11 min-w-11 !px-2" href={arquivoRepository.urlConteudo(a.id)} aria-label={`Baixar ${a.nomeOriginal}`}>
               <Download className="h-4 w-4" />
             </a>
           )}
-          <button type="button" className="botao-secundario min-h-11 !px-2 text-xs" onClick={aoAbrir}>
+          <button type="button" className="botao botao-secundario min-h-11 !px-2 text-xs" onClick={aoAbrir}>
             Abrir
           </button>
         </span>

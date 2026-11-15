@@ -99,7 +99,7 @@ export async function requisitar<T>(metodo: 'GET' | 'POST' | 'PUT' | 'PATCH' | '
     const motivo = codigo === 'renovacao' ? '&erro=renovacao' : ''
     return redirecionar(`/login?destino=${encodeURIComponent(caminhoAtual())}${motivo}`)
   }
-  if (resposta.status === 403 && codigo === 'sem_acesso') return redirecionar('/login?erro=sem_acesso')
+  if (resposta.status === 403 && codigo === 'sem_acesso') return redirecionar('/acesso-negado?motivo=sem_acesso')
 
   const erro = new ErroApi(resposta.status, problema.detail ?? 'Não foi possível concluir a operação.', codigo)
   window.dispatchEvent(new CustomEvent(EVENTO_ERRO, { detail: erro }))
@@ -145,7 +145,7 @@ export function enviarComProgresso<T>(caminho: string, formulario: FormData, aoP
         return
       }
       if (xhr.status === 403 && problema.codigo === 'sem_acesso') {
-        void redirecionar('/login?erro=sem_acesso')
+        void redirecionar('/acesso-negado?motivo=sem_acesso')
         return
       }
       const mensagem = xhr.status === 413 ? 'O arquivo excede o tamanho máximo permitido.' : (problema.detail ?? 'Não foi possível concluir o envio.')

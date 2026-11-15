@@ -200,10 +200,83 @@ export interface BitfinPontualidade {
   recomprado: number
 }
 
-export interface BitfinAging {
+/** Foto até a 1.5.0: faixas da view VADU (VIEW_VADU_2_CedenteResumo), que NÃO
+ * batem com a tela de Vencimentário do Bitfin. Só existe em fotos antigas. */
+export interface BitfinAgingVadu {
   documento: string
   vencer: { ate30: number; de31a60: number; de61a90: number; de91a180: number; de181a360: number; acima360: number }
   vencido: { de6a30: number; de31a60: number; de61a90: number; de91a180: number; de181a360: number; acima360: number }
+}
+
+/** Saldo em aberto (`Titulo.Situacao = 0`) do cliente por dias até o
+ * vencimento efetivo; negativo = vencido há tantos dias (1.5.1). */
+export interface BitfinVencimentoDia {
+  clienteId: number
+  /** `null` = título sem vencimento: fora das faixas (a conferência acusa). */
+  dias: number | null
+  saldo: number
+}
+
+/** Faixas da tela de Vencimentário do Bitfin ("Períodos"). */
+export interface FaixasPeriodo {
+  ate7: number
+  de8a15: number
+  de16a30: number
+  de31a60: number
+  acima60: number
+}
+
+/** Vencimentário do cliente como na tela do Bitfin, conferido contra o risco
+ * e o vencido da posição (1.5.1). `confere = false` não é mostrado como dado. */
+export interface VencimentarioFoto {
+  versao: 2
+  /** A vencer: de hoje até 7 dias, 8–15, 16–30, 31–60, acima de 60. */
+  vencer: FaixasPeriodo
+  /** Vencido: últimos 7 dias, 8–15, 16–30, 31–60, há mais de 60. */
+  vencido: FaixasPeriodo
+  /** Parte do vencido há mais de 90 dias (regra de gravidade do checklist). */
+  vencidoAcima90: number
+  aVencer: number
+  vencidoTotal: number
+  total: number
+  /** Risco e vencido do cliente na posição do Bitfin, para a conferência. */
+  riscoPosicao: number
+  vencidoPosicao: number
+  confere: boolean
+}
+
+/** O que pode estar gravado numa foto: o vencimentário novo ou o da view antiga. */
+export type BitfinAging = VencimentarioFoto | BitfinAgingVadu
+
+export function ehVencimentarioNovo(a: BitfinAging | null | undefined): a is VencimentarioFoto {
+  return !!a && (a as VencimentarioFoto).versao === 2
+}
+
+const FAIXAS_ZERO = (): FaixasPeriodo => ({ ate7: 0, de8a15: 0, de16a30: 0, de31a60: 0, acima60: 0 })
+const faixaDe = (dias: number): keyof FaixasPeriodo => (dias <= 7 ? 'ate7' : dias <= 15 ? 'de8a15' : dias <= 30 ? 'de16a30' : dias <= 60 ? 'de31a60' : 'acima60')
+const c2 = (v: number) => Math.round(v * 100) / 100
+
+/** Monta as faixas da tela do Bitfin a partir do saldo por dia. Hoje conta
+ * como "a vencer de hoje até 7 dias"; vencido de 1 a 7 dias = "últimos 7 dias".
+ * Confere com o risco e o vencido da posição do cliente (até R$ 0,01). */
+export function montarVencimentario(dias: { dias: number | null; saldo: number }[], riscoPosicao: number, vencidoPosicao: number): VencimentarioFoto {
+  const vencer = FAIXAS_ZERO()
+  const vencido = FAIXAS_ZERO()
+  let vencidoAcima90 = 0
+  for (const d of dias) {
+    if (d.dias === null) continue
+    if (d.dias >= 0) vencer[faixaDe(d.dias)] += d.saldo
+    else {
+      vencido[faixaDe(-d.dias)] += d.saldo
+      if (-d.dias > 90) vencidoAcima90 += d.saldo
+    }
+  }
+  for (const f of [vencer, vencido]) for (const k of Object.keys(f) as (keyof FaixasPeriodo)[]) f[k] = c2(f[k])
+  const aVencer = c2(Object.values(vencer).reduce((a, b) => a + b, 0))
+  const vencidoTotal = c2(Object.values(vencido).reduce((a, b) => a + b, 0))
+  const total = c2(aVencer + vencidoTotal)
+  const confere = Math.abs(total - c2(riscoPosicao)) <= 0.01 && Math.abs(vencidoTotal - c2(vencidoPosicao)) <= 0.01
+  return { versao: 2, vencer, vencido, vencidoAcima90: c2(vencidoAcima90), aVencer, vencidoTotal, total, riscoPosicao: c2(riscoPosicao), vencidoPosicao: c2(vencidoPosicao), confere }
 }
 
 export interface BitfinEvento {
@@ -238,7 +311,8 @@ export interface DadosFotoBitfin {
   operacoesPrazo: BitfinOperacaoPrazo[]
   atrasos: BitfinAtraso[]
   pontualidade: BitfinPontualidade[]
-  aging: BitfinAging[]
+  /** Saldo em aberto por cliente e dias até o vencimento (Titulo). */
+  aging: BitfinVencimentoDia[]
   eventos: BitfinEvento[]
   operacoesMes: BitfinOperacoesMes[]
 }
@@ -464,7 +538,7 @@ export function montarFoto(dados: DadosFotoBitfin, opcoes: OpcoesFoto = {}): Res
   const propostaPorGrupo = new Map(dados.propostas.filter((p) => p.vigente).map((p) => [p.grupoEconomicoId, p]))
   const atrasoPorCliente = new Map(dados.atrasos.map((a) => [a.clienteId, a]))
   const operacoesMes = new Map(dados.operacoesMes.map((o) => [o.clienteId, o]))
-  const agingPorDoc = new Map(dados.aging.map((a) => [somenteDigitos(a.documento), a]))
+  const vencimentosPorCliente = agrupar(dados.aging, (a) => a.clienteId)
   const pontualidadePorDoc = agrupar(dados.pontualidade, (p) => somenteDigitos(p.documento))
 
   // Apuração da liquidez do Bitfin de dia anterior (rotina das 07:00 não rodou
@@ -570,6 +644,13 @@ export function montarFoto(dados: DadosFotoBitfin, opcoes: OpcoesFoto = {}): Res
     const percPontual = pont && pont.esperado > 0 ? duasCasas((pont.pontual / pont.esperado) * 100) : null
     const percAtraso = pont && pont.esperado > 0 ? duasCasas(((pont.de8a15 + pont.de16a30 + pont.de31a60 + pont.acima60) / pont.esperado) * 100) : null
 
+    // Vencimentário (1.5.1): títulos em aberto por faixa, como a tela do
+    // Bitfin; não conferindo com a posição, fica registrado e não é exibido.
+    const vencimentario = montarVencimentario(vencimentosPorCliente.get(c.clienteId) ?? [], c.risco, c.riscoVencido)
+    if (!vencimentario.confere) {
+      div('Vencimentário', `Títulos em aberto somam R$ ${vencimentario.total} (vencido R$ ${vencimentario.vencidoTotal}) e a posição do Bitfin R$ ${vencimentario.riscoPosicao} (vencido R$ ${vencimentario.vencidoPosicao}).`)
+    }
+
     // Manifesto: sem Nota Comercial, Confissão de Dívida e Cobrança Simples.
     const contasManifesto = contas.filter((x) => !PRODUTOS_FORA_DO_MANIFESTO.has(x.produtoId))
     const sm = (f: (x: BitfinConta) => number) => centavos(soma(contasManifesto.map(f)))
@@ -672,7 +753,7 @@ export function montarFoto(dados: DadosFotoBitfin, opcoes: OpcoesFoto = {}): Res
       prazoMedio,
       atrasoMedio: { dias: atrasoMedio, valorLiquidado: centavos(atraso?.valor ?? 0) },
       pontualidade: pont ? { ano: pont.ano, mes: pont.mes, percPontual, percAtraso } : null,
-      aging: agingPorDoc.get(docDigitos) ?? null,
+      aging: vencimentario,
       manifesto: {
         baseRisco: baseManifesto,
         percSemAtuacao,

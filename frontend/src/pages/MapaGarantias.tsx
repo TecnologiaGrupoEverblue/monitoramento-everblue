@@ -115,15 +115,8 @@ function Aviso({
   children: React.ReactNode;
 }) {
   return (
-    <div
-      className="border-l-2 p-2.5 text-sm"
-      style={{
-        borderColor: `var(--cor-${tipo})`,
-        backgroundColor: `var(--cor-${tipo}-fundo)`,
-        color: "var(--cor-texto-primario)",
-      }}
-    >
-      {children}
+    <div className={`aviso ${tipo === "critico" ? "aviso-erro" : tipo === "atencao" ? "aviso-alerta" : "aviso-sucesso"}`}>
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }
@@ -185,7 +178,7 @@ export default function MapaGarantias() {
 
   if (telaQ.isError)
     return <ErroCarga erro={telaQ.error} aoTentarDeNovo={() => void telaQ.refetch()} />;
-  if (!tela) return <Carregando />;
+  if (!tela) return <Carregando forma="tela" />;
   const { calculado } = tela;
 
   return (
@@ -238,7 +231,7 @@ export default function MapaGarantias() {
           )}
           <div className="flex flex-wrap items-center gap-3">
             <button
-              className="botao-primario inline-flex items-center gap-2"
+              className="botao botao-primario inline-flex items-center gap-2"
               onClick={() => envio.mutate()}
               disabled={
                 !podeEditar ||
@@ -252,7 +245,7 @@ export default function MapaGarantias() {
             </button>
             {calculado && (
               <a
-                className="botao-secundario inline-flex items-center gap-2"
+                className="botao botao-secundario inline-flex items-center gap-2"
                 href={mapaGarantiasRepository.urlPdf}
               >
                 <Download size={16} aria-hidden /> Baixar PDF
@@ -264,17 +257,16 @@ export default function MapaGarantias() {
                 className="h-4 w-4"
                 checked={tela.envioDiarioAtivo}
                 disabled={!pode("admin")}
-                onChange={(e) =>
+                onChange={(e) => {
+                  // Lê o valor AGORA: a função abaixo roda depois, quando o
+                  // React já voltou a caixa ao valor controlado (era isso que
+                  // fazia "desligar" gravar ligado de novo).
+                  const ativo = e.target.checked;
                   void executar(
-                    () =>
-                      mapaGarantiasRepository.definirEnvioDiario(
-                        e.target.checked,
-                      ),
-                    e.target.checked
-                      ? "Envio diário ligado."
-                      : "Envio diário desligado.",
-                  )
-                }
+                    () => mapaGarantiasRepository.definirEnvioDiario(ativo),
+                    ativo ? "Envio diário ligado." : "Envio diário desligado.",
+                  );
+                }}
               />
               Envio diário automático (após a foto agendada)
             </label>
@@ -350,9 +342,12 @@ export default function MapaGarantias() {
         <Painel titulo="Mapa (clique no cliente para ajustar contas gráficas e campos manuais)">
           <div
             className="max-h-[640px] overflow-auto border"
+            tabIndex={0}
+            role="region"
+            aria-label="Tabela do Mapa de Garantias (role para os lados e para baixo)"
             style={{ borderColor: "var(--cor-borda)" }}
           >
-            <table className="w-full min-w-[1200px] text-sm">
+            <table className="tabela w-full min-w-[1200px] text-sm">
               <thead
                 className="sticky top-0 border-b bg-[var(--cor-superficie-solida)] text-[11.5px] font-medium"
                 style={{
@@ -417,7 +412,7 @@ export default function MapaGarantias() {
             if (!l || !aberto) return null;
             return (
               <div
-                className="mt-3 rounded-lg border p-3"
+                className="mt-3 rounded-[var(--raio-campo)] border p-3"
                 style={{ borderColor: "var(--cor-borda-forte)" }}
               >
                 <p
@@ -467,7 +462,7 @@ export default function MapaGarantias() {
           </p>
         ) : (
           <div className="max-h-[420px] overflow-auto">
-            <table className="w-full min-w-[640px] text-sm">
+            <table className="tabela w-full min-w-[640px] text-sm">
               <thead
                 className="border-b text-[12px]"
                 style={{
@@ -585,7 +580,7 @@ function PainelLista({
             maxLength={200}
           />
           <button
-            className="botao-primario inline-flex items-center gap-1"
+            className="botao botao-primario inline-flex items-center gap-1"
             type="submit"
             disabled={ocupado || !valor.trim()}
           >
@@ -630,7 +625,7 @@ function PainelLista({
               </div>
               {podeEditar && (
                 <button
-                  className="botao-secundario min-h-[40px] min-w-[44px] px-2"
+                  className="botao botao-secundario min-h-[40px] min-w-[44px] px-2"
                   onClick={() => void aoRemover(i.chave)}
                   aria-label={`Remover ${i.titulo}`}
                 >
@@ -668,12 +663,22 @@ function LinhaMapa({
       className="cursor-pointer border-t align-top hover:bg-[var(--cor-fundo-recuado)]"
       style={{ borderColor: "var(--cor-borda)" }}
       onClick={aoAlternar}
-      aria-expanded={aberta}
     >
       <td className="px-2 py-1.5">
-        <span className="font-medium" style={{ color: "var(--cor-primaria)" }}>
+        {/* O nome é o botão (teclado e leitor de tela); a linha toda segue
+            clicável com o mouse. */}
+        <button
+          type="button"
+          aria-expanded={aberta}
+          onClick={(e) => {
+            e.stopPropagation();
+            aoAlternar();
+          }}
+          className="text-left font-medium"
+          style={{ color: "var(--cor-primaria)" }}
+        >
           {l.nome}
-        </span>
+        </button>
         <span
           className="block text-[11px]"
           style={{ color: "var(--cor-texto-secundario)" }}
@@ -687,7 +692,7 @@ function LinhaMapa({
           )}
         </span>
       </td>
-      <td className="px-2 py-1.5 text-xs">{l.fundo}</td>
+      <td className="px-2 py-1.5 text-xs whitespace-nowrap">{l.fundo}</td>
       <td className={celula}>{moeda(l.riscoNotaComercial)}</td>
       <td className={celula}>{pct(l.exigenciaPerc)}</td>
       <td className={celula}>{moeda(l.exigibilidade)}</td>
@@ -863,7 +868,7 @@ function EdicaoCliente({
               {podeEditar && (
                 <button
                   type="button"
-                  className="botao-secundario min-h-[40px] min-w-[44px] px-2"
+                  className="botao botao-secundario min-h-[40px] min-w-[44px] px-2"
                   onClick={() => deducoes.remove(i)}
                   aria-label="Remover dedução"
                 >
@@ -888,7 +893,7 @@ function EdicaoCliente({
           {podeEditar && (
             <button
               type="button"
-              className="botao-secundario mt-1 inline-flex items-center gap-1"
+              className="botao botao-secundario mt-1 inline-flex items-center gap-1"
               onClick={() => deducoes.append({ valor: "", justificativa: "" })}
             >
               <Plus size={14} aria-hidden /> Dedução
@@ -959,7 +964,7 @@ function EdicaoCliente({
         {podeEditar && (
           <div>
             <button
-              className="botao-primario"
+              className="botao botao-primario"
               onClick={() => void salvar()}
               disabled={salvando}
             >

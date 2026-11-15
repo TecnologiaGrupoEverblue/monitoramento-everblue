@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Painel } from '../components/ui/Card'
 import { TabelaResponsiva } from '../components/ui/TabelaResponsiva'
-import { ErroCarga } from '../components/ui/EstadoCarga'
+import { Carregando, ErroCarga } from '../components/ui/EstadoCarga'
 import { consultas } from '../consultas'
 import { useDrillDown } from '../contexts/DrillDownContext'
 import { useFiltros } from '../contexts/FiltrosContext'
@@ -12,11 +12,7 @@ type Aba = 'gerenteId' | 'plataformaId'
 
 function BotaoAba({ ativa, onClick, children }: { ativa: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button
-      onClick={onClick}
-      className="min-h-[44px] border-b-2 px-3 py-2 text-sm font-semibold"
-      style={{ borderColor: ativa ? 'var(--cor-primaria)' : 'transparent', color: ativa ? 'var(--cor-primaria)' : 'var(--cor-texto-secundario)' }}
-    >
+    <button type="button" role="tab" aria-selected={ativa} onClick={onClick} className="aba">
       {children}
     </button>
   )
@@ -49,7 +45,7 @@ export default function VisaoGerentesPlataformas() {
         </p>
       </div>
 
-      <div className="flex gap-1 border-b" style={{ borderColor: 'var(--cor-borda)' }}>
+      <div className="abas" role="tablist" aria-label="Visão por">
         <BotaoAba ativa={aba === 'gerenteId'} onClick={() => setAba('gerenteId')}>
           Por Gerente
         </BotaoAba>
@@ -62,7 +58,7 @@ export default function VisaoGerentesPlataformas() {
         {consulta.isError ? (
           <ErroCarga erro={consulta.error} aoTentarDeNovo={() => void consulta.refetch()} />
         ) : !ranking ? (
-          <p className="py-8 text-center text-sm text-[color:var(--cor-texto-secundario)]">Carregando…</p>
+          <Carregando linhas={6} />
         ) : ranking.length === 0 ? (
           <p className="py-8 text-center text-sm text-[color:var(--cor-texto-secundario)]">Nenhum registro para os filtros selecionados.</p>
         ) : (
@@ -83,7 +79,7 @@ export default function VisaoGerentesPlataformas() {
                       {nomeDe(item)}
                     </span>
                     <span className="block h-1.5 w-20 overflow-hidden rounded-full bg-[var(--cor-fundo-recuado)]" aria-hidden="true">
-                      <span className="block h-full rounded-full" style={{ width: `${riscoMax > 0 ? (item.riscoTotal / riscoMax) * 100 : 0}%`, backgroundColor: 'var(--cor-acento)' }} />
+                      <span className="block h-full rounded-full" style={{ width: `${riscoMax > 0 ? (item.riscoTotal / riscoMax) * 100 : 0}%`, backgroundColor: 'var(--info)' }} />
                     </span>
                   </span>
                 ),

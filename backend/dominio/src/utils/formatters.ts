@@ -21,6 +21,11 @@ export function formatarMoeda(valor: number): string {
   })
 }
 
+/** Valor com centavos (conferência com telas do Bitfin): R$ 1.864.698,98. */
+export function formatarMoedaCentavos(valor: number): string {
+  return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
 export function formatarMoedaCompacta(valor: number): string {
   const abs = Math.abs(valor)
   if (Math.round(abs) >= LIMITE_MILHOES) return formatarMilhoes(valor)

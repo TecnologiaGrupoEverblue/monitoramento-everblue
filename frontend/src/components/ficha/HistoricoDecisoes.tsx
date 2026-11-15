@@ -25,13 +25,9 @@ export default function HistoricoDecisoes({
           Nenhuma decisão registrada. Decisões entram pelo Modo de Revisão do comitê.
         </p>
       ) : (
-        <ol className="flex flex-col gap-3 border-l-2 pl-4" style={{ borderColor: 'var(--cor-borda)' }}>
+        <ol className="flex flex-col gap-2">
           {ordenados.map((p) => (
-            <li key={p.id} className="relative text-sm">
-              <span
-                className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: p.status === 'ATRASADO' ? 'var(--cor-critico)' : p.status === 'CONCLUIDO' ? 'var(--cor-normal)' : 'var(--cor-acao)' }}
-              />
+            <li key={p.id} className="rounded-[var(--raio-cartao)] border p-3 text-sm" style={{ borderColor: 'var(--linha)' }}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-semibold" style={{ color: 'var(--cor-texto-secundario)' }}>
                   Comitê de {formatarData(p.dataDecisaoAtual)}
@@ -41,7 +37,7 @@ export default function HistoricoDecisoes({
                   Prazo {formatarData(p.dataLimite)} · {p.responsavel}
                 </span>
                 {podeEditar && (
-                  <button type="button" onClick={() => setEditando(p)} className="alvo-toque ml-auto text-xs font-medium underline" style={{ color: 'var(--cor-destaque)' }}>
+                  <button type="button" onClick={() => setEditando(p)} className="botao botao-secundario ml-auto">
                     Registrar andamento
                   </button>
                 )}

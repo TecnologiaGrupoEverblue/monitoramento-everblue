@@ -51,10 +51,10 @@ export default function Juridico() {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <KpiCard titulo="Vencido enviado ao jurídico" valor={formatarMoeda(riscoEnviado)} formatoVariacao="numero" destaque="critico" />
-            <KpiCard titulo="Valor recuperado" valor={formatarMoeda(valorRecuperado)} formatoVariacao="numero" destaque="normal" />
-            <KpiCard titulo="Saldo em aberto" valor={formatarMoeda(saldo)} formatoVariacao="numero" destaque="critico" />
-            <KpiCard titulo="% recuperado" valor={formatarPercentual(percRecuperado)} formatoVariacao="numero" />
+            <KpiCard titulo="Vencido enviado ao jurídico" valor={riscoEnviado} formatar={formatarMoeda} formatoVariacao="numero" destaque="critico" />
+            <KpiCard titulo="Valor recuperado" valor={valorRecuperado} formatar={formatarMoeda} formatoVariacao="numero" destaque="normal" />
+            <KpiCard titulo="Saldo em aberto" valor={saldo} formatar={formatarMoeda} formatoVariacao="numero" destaque="critico" />
+            <KpiCard titulo="% recuperado" valor={percRecuperado} formatar={formatarPercentual} formatoVariacao="numero" />
           </div>
 
           <Painel titulo="Recuperação: risco enviado ao jurídico x valor recuperado">

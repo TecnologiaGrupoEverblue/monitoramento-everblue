@@ -72,7 +72,7 @@ export default function FichaCliente() {
   const falha = r.find((q) => q.isError)
 
   if (falha) return <ErroCarga erro={falha.error} aoTentarDeNovo={() => r.forEach((q) => q.isError && void q.refetch())} />
-  if (r.some((q) => q.isPending)) return <Carregando />
+  if (r.some((q) => q.isPending)) return <Carregando forma="tela" />
   if (!cliente) return <p className="p-6 text-sm" style={{ color: 'var(--cor-texto-secundario)' }}>Cliente não encontrado.</p>
 
   const atual = serie[serie.length - 1]
@@ -90,7 +90,7 @@ export default function FichaCliente() {
 
   return (
     <div className="flex flex-col gap-5">
-      <button onClick={() => navigate(-1)} className="w-fit text-xs font-medium underline" style={{ color: 'var(--cor-destaque)' }}>
+      <button type="button" onClick={() => navigate(-1)} className="botao botao-secundario w-fit">
         ← Voltar
       </button>
 
@@ -240,7 +240,7 @@ export default function FichaCliente() {
               <XAxis dataKey="semana" tickFormatter={(v) => formatarData(v)} tick={{ fontSize: 10 }} />
               <YAxis tick={{ fontSize: 10 }} tickFormatter={(v) => formatarMoedaCompacta(Number(v))} width={80} />
               <Tooltip labelFormatter={(v) => formatarData(String(v))} formatter={(v) => formatarMoeda(Number(v))} />
-              <Line type="monotone" dataKey="risco" stroke="var(--cor-acento)" strokeWidth={2.5} dot={false} />
+              <Line type="monotone" dataKey="risco" stroke="var(--info)" strokeWidth={2.5} dot={false} />
               <Line type="monotone" dataKey="vencido" stroke="var(--cor-critico)" strokeWidth={2.5} dot={false} />
             </LineChart>
           </ResponsiveContainer>
@@ -264,7 +264,7 @@ export default function FichaCliente() {
               ]}
             />
             {eventosIasr.length > 0 && (
-              <div className="mt-3 rounded-lg p-3" style={{ backgroundColor: 'var(--cor-critico-fundo)' }}>
+              <div className="mt-3 rounded-[var(--raio-campo)] p-3" style={{ backgroundColor: 'var(--cor-critico-fundo)' }}>
                 <p className="mb-1 text-xs font-semibold" style={{ color: 'var(--cor-critico)' }}>
                   Eventos posteriores identificados (IASR)
                 </p>
@@ -304,7 +304,7 @@ export default function FichaCliente() {
           ) : (
             <ul className="flex flex-col gap-2">
               {alertas.map((a) => (
-                <li key={a.id} className="flex items-start justify-between gap-2 rounded-lg border p-2 text-sm" style={{ borderColor: 'var(--cor-borda)' }}>
+                <li key={a.id} className="flex items-start justify-between gap-2 rounded-[var(--raio-campo)] border p-2 text-sm" style={{ borderColor: 'var(--cor-borda)' }}>
                   <div>
                     <p className="font-medium">{a.tipo}</p>
                     <p className="text-xs text-[color:var(--cor-texto-secundario)]">{a.descricao}</p>
@@ -323,10 +323,9 @@ export default function FichaCliente() {
           {eventos.length === 0 ? (
             <p className="py-4 text-center text-sm text-[color:var(--cor-texto-secundario)]">Nenhum evento no histórico.</p>
           ) : (
-            <ul className="flex flex-col gap-3 border-l-2 pl-4" style={{ borderColor: 'var(--cor-borda)' }}>
+            <ul className="flex flex-col gap-2">
               {eventos.map((e) => (
-                <li key={e.id} className="relative text-sm">
-                  <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full" style={{ backgroundColor: 'var(--cor-acao)' }} />
+                <li key={e.id} className="rounded-[var(--raio-cartao)] border p-3 text-sm" style={{ borderColor: 'var(--linha)' }}>
                   <p className="text-xs font-semibold" style={{ color: 'var(--cor-texto-secundario)' }}>
                     {formatarDataHora(e.data)} · {e.usuario}
                   </p>

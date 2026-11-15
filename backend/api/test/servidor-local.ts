@@ -2,8 +2,10 @@
  * Servidor local para inspeção visual (não vai para produção nem roda nos
  * testes): PostgreSQL real de desenvolvimento, MinIO em memória, Bitfin falso
  * com os números das rodadas de 10/2026. Imprime o cookie de uma sessão admin.
- *   TESTE_DATABASE_URL=... npx tsx test/servidor-local.ts
+ *   DEV_DATABASE_URL=postgresql://...@localhost/emon_dev npx tsx test/servidor-local.ts
+ * Também é o servidor dos testes E2E (frontend/e2e, `npm run test:e2e`).
  */
+import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { DadosFotoBitfin, DadosMapaBitfin } from '@monitoramento/dominio'
@@ -57,4 +59,7 @@ const id = await deps.repos.fotos.iniciar({ origem: 'MANUAL', solicitadoPor: u.i
 await deps.servicos.fotoBitfin.executar(id, { origem: 'MANUAL', solicitante: u, gravarPosicao: false })
 const app = await construirServidor(deps)
 await app.listen({ host: '127.0.0.1', port: 3000 })
-console.log(`COOKIE=emon_sessao=${await deps.sessao.emitir(u.id)}`)
+const cookie = `emon_sessao=${await deps.sessao.emitir(u.id)}`
+// E2E (frontend/e2e): o Playwright lê a sessão deste arquivo.
+if (process.env.E2E_COOKIE_ARQUIVO) writeFileSync(process.env.E2E_COOKIE_ARQUIVO, cookie, { mode: 0o600 })
+console.log(`COOKIE=${cookie}`)

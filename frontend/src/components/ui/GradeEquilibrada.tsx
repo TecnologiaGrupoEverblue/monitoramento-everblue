@@ -1,4 +1,4 @@
-import { Children, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Children, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 /**
  * Grade que se ajusta à largura disponível e equilibra as linhas: com 5 cartões
@@ -8,9 +8,12 @@ import { Children, useEffect, useRef, useState, type ReactNode } from 'react'
 export function GradeEquilibrada({ children, larguraMinima = 250, espaco = 6 }: { children: ReactNode; larguraMinima?: number; espaco?: number }) {
   const ref = useRef<HTMLDivElement>(null)
   const [largura, setLargura] = useState(0)
-  useEffect(() => {
+  // Mede ANTES da primeira pintura: sem isso a grade nascia com um cartão por
+  // linha e encolhia em seguida, empurrando a tela (CLS alto no dashboard).
+  useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
+    setLargura(el.getBoundingClientRect().width)
     const obs = new ResizeObserver(([e]) => setLargura(e.contentRect.width))
     obs.observe(el)
     return () => obs.disconnect()

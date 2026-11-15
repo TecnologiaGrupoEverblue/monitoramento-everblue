@@ -15,11 +15,12 @@ export const ROTULO_SITUACAO: Record<SituacaoArquivo, string> = {
 }
 
 /** Cor semântica por situação (tokens do tema, nunca cor fixa). */
-export const COR_SITUACAO: Record<SituacaoArquivo, { texto: string; fundo: string }> = {
-  ATIVO: { texto: 'var(--cor-normal)', fundo: 'var(--cor-normal-fundo)' },
-  ARQUIVADO: { texto: 'var(--cor-inativo)', fundo: 'var(--cor-inativo-fundo)' },
-  EXCLUIDO: { texto: 'var(--cor-atencao)', fundo: 'var(--cor-atencao-fundo)' },
-  EXPURGADO: { texto: 'var(--cor-critico)', fundo: 'var(--cor-critico-fundo)' },
+/** Situação do arquivo → selo (V26). */
+export const SELO_SITUACAO: Record<SituacaoArquivo, 'sucesso' | 'neutro' | 'alerta' | 'erro'> = {
+  ATIVO: 'sucesso',
+  ARQUIVADO: 'neutro',
+  EXCLUIDO: 'alerta',
+  EXPURGADO: 'erro',
 }
 
 export const ROTULO_EVENTO: Record<string, string> = {

@@ -164,13 +164,13 @@ export function lerEtiquetas(texto: string): Record<string, string> {
   return tags
 }
 
-export const esquemaMotivoArquivo = z.object({ motivo: z.string().trim().min(5, 'Informe o motivo (mínimo 5 caracteres).').max(500) })
+export const esquemaMotivoArquivo = z.object({ motivo: z.string().trim().min(5, 'Informe o motivo (mínimo 5 caracteres).').max(500) }).strict()
 
 export const esquemaLoginEmergencia = z.object({
   email: z.string().trim().toLowerCase().email('E-mail inválido.').max(254),
   senha: z.string().min(1, 'Informe a senha.').max(256),
   destino: z.string().max(500).optional(),
-})
+}).strict()
 
 /**
  * Número digitado no padrão brasileiro → número; texto inválido → null.

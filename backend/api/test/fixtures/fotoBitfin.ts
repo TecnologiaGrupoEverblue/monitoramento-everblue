@@ -166,7 +166,19 @@ export const dadosFotoExemplo: DadosFotoBitfin = {
   ],
   atrasos: [{ clienteId: 600, valor: 1000, valorVezesDias: 2500 }],
   pontualidade: [{ documento: '12.766.216/0001-41', ano: 2026, mes: 9, emDia: 90, esperado: 100, pontual: 80, de8a15: 5, de16a30: 3, de31a60: 2, acima60: 0, recomprado: 0 }],
-  aging: [{ documento: '12766216000141', vencer: { ate30: 1250000, de31a60: 640000, de61a90: 310000, de91a180: 120000, de181a360: 0, acima360: 0 }, vencido: { de6a30: 45000, de31a60: 0, de61a90: 0, de91a180: 0, de181a360: 0, acima360: 0 } }],
+  // Vencimentário (1.5.1): saldo em aberto por dias até o vencimento. CDA e
+  // Action Line fecham com o risco/vencido da posição; o 253 não tem títulos
+  // (a conferência acusa e o item fica "não conferido").
+  aging: [
+    { clienteId: 600, dias: -19, saldo: 37264.57 },
+    { clienteId: 600, dias: 0, saldo: 7916.48 },
+    { clienteId: 600, dias: 7, saldo: 100000 },
+    { clienteId: 600, dias: 8, saldo: 213344.83 },
+    { clienteId: 600, dias: 30, saldo: 114485.28 },
+    { clienteId: 600, dias: 31, saldo: 670874.81 },
+    { clienteId: 600, dias: 61, saldo: 1628237.35 },
+    { clienteId: 6, dias: 120, saldo: 2129426.68 },
+  ],
   eventos: [
     {
       clienteId: 600,

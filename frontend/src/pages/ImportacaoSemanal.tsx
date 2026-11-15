@@ -14,7 +14,7 @@ type Etapa = { fase: 'ocioso' } | { fase: 'processando' } | { fase: 'preview' } 
 
 function CardResumo({ titulo, valor, cor }: { titulo: string; valor: string; cor?: string }) {
   return (
-    <div className="rounded-lg border px-3 py-2" style={{ borderColor: 'var(--cor-borda)' }}>
+    <div className="rounded-[var(--raio-campo)] border px-3 py-2" style={{ borderColor: 'var(--cor-borda)' }}>
       <p className="text-[11px]" style={{ color: 'var(--cor-texto-secundario)' }}>
         {titulo}
       </p>
@@ -132,7 +132,7 @@ export default function ImportacaoSemanal() {
               A posição de {formatarDataCurta(semanaRef)} foi salva como novo snapshot histórico. Os alertas gerados já aparecem em Clientes em
               Monitoramento / Saída de Risco / Jurídico e a pauta do próximo comitê já está preparada.
             </p>
-            <button onClick={reiniciar} className="botao-primario mt-2">
+            <button onClick={reiniciar} className="botao botao-primario mt-2">
               Importar outra posição
             </button>
           </div>
@@ -161,7 +161,7 @@ export default function ImportacaoSemanal() {
                   onClick={() => inputRef.current?.click()}
                   disabled={!podeImportar || etapa.fase === 'processando'}
                   title={podeImportar ? undefined : 'Seu perfil permite apenas consulta.'}
-                  className="botao-primario"
+                  className="botao botao-primario"
                 >
                   {etapa.fase === 'processando' ? 'Lendo…' : 'Selecionar arquivo'}
                 </button>
@@ -182,7 +182,7 @@ export default function ImportacaoSemanal() {
               </ul>
             )}
             {colunasFaltando.length > 0 && (
-              <div className="mt-3 border-l-2 p-2.5 text-sm" style={{ borderColor: 'var(--cor-critico)', backgroundColor: 'var(--cor-critico-fundo)', color: 'var(--cor-critico)' }}>
+              <div className="aviso aviso-erro mt-3 flex-col">
                 <p className="font-semibold">
                   {formatoArquivo === 'BASE_COMITE' ? 'Base do comitê sem coluna(s) essencial(is):' : 'Arquivo fora do modelo — coluna(s) não encontrada(s):'}
                 </p>
@@ -204,7 +204,7 @@ export default function ImportacaoSemanal() {
             <Painel titulo={`Linhas com erro de validação (${linhasComErro.length})`}>
               <div className="flex flex-col gap-2">
                 {linhasComErro.map((l) => (
-                  <div key={l.linha} className="border-l-2 p-2 text-sm" style={{ borderColor: 'var(--cor-atencao)', backgroundColor: 'var(--cor-atencao-fundo)' }}>
+                  <div key={l.linha} className="aviso aviso-alerta flex-col">
                     <p className="font-semibold" style={{ color: 'var(--cor-atencao)' }}>
                       {l.linha > 0 ? `Linha ${l.linha}` : 'Arquivo'}
                     </p>
@@ -245,7 +245,7 @@ export default function ImportacaoSemanal() {
                     {preview.itens
                       .filter((i) => (i.avisos ?? []).length > 0)
                       .map((i) => (
-                        <div key={i.linha} className="border-l-2 p-2 text-sm" style={{ borderColor: 'var(--cor-atencao)', backgroundColor: 'var(--cor-atencao-fundo)' }}>
+                        <div key={i.linha} className="aviso aviso-alerta flex-col">
                           <p className="font-semibold" style={{ color: 'var(--cor-atencao)' }}>
                             Linha {i.linha} · {i.nome}
                           </p>
@@ -262,7 +262,7 @@ export default function ImportacaoSemanal() {
 
               <Painel titulo={`3. Conferir linha a linha (${preview.totais.linhasProntas} prontas para importar)`}>
                 <div className="max-h-[420px] overflow-auto border" style={{ borderColor: 'var(--cor-borda)' }}>
-                  <table className="w-full text-sm">
+                  <table className="tabela w-full text-sm">
                     <thead className="sticky top-0 border-b bg-[var(--cor-superficie-solida)] text-[12px] font-medium" style={{ color: 'var(--cor-texto-secundario)', borderColor: 'var(--cor-borda-forte)' }}>
                       <tr>
                         <th className="px-2 py-2 text-left">Linha</th>
@@ -286,12 +286,12 @@ export default function ImportacaoSemanal() {
                           <td className="px-2 py-1.5 font-medium" style={{ color: 'var(--cor-primaria)' }}>
                             {item.nome}
                             {item.novo && (
-                              <span className="ml-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ color: 'var(--cor-normal)', backgroundColor: 'var(--cor-normal-fundo)', borderColor: 'var(--cor-normal)' }}>
+                              <span className="selo selo-sucesso ml-1.5">
                                 novo
                               </span>
                             )}
                             {item.carteira && (
-                              <span className="ml-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ color: 'var(--cor-texto-secundario)', backgroundColor: 'var(--cor-fundo-recuado)', borderColor: 'var(--cor-borda-forte)' }}>
+                              <span className="selo selo-neutro ml-1.5">
                                 {item.carteira}
                               </span>
                             )}
@@ -301,7 +301,7 @@ export default function ImportacaoSemanal() {
                               </span>
                             )}
                             {item.jaImportadoNestaSemana && (
-                              <span className="ml-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ color: 'var(--cor-atencao)', backgroundColor: 'var(--cor-atencao-fundo)', borderColor: 'var(--cor-atencao)' }}>
+                              <span className="selo selo-alerta ml-1.5">
                                 já importado nesta semana
                               </span>
                             )}
@@ -347,7 +347,7 @@ export default function ImportacaoSemanal() {
                   <button
                     onClick={confirmar}
                     disabled={confirmando || !podeImportar || preview.totais.linhasProntas === 0}
-                    className="botao-primario px-4 py-2 text-sm"
+                    className="botao botao-primario px-4 py-2 text-sm"
                   >
                     {confirmando ? 'Importando…' : `Confirmar importação de ${preview.totais.linhasProntas} cliente(s)`}
                   </button>

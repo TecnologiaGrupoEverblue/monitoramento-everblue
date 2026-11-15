@@ -4,6 +4,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/layout/Layout'
 import { consultas } from './consultas'
 import { useSessao } from './contexts/SessaoContext'
+import { Carregando } from './components/ui/EstadoCarga'
 
 // Uma rota, um pacote: a primeira tela não paga o custo das demais.
 const DashboardExecutivo = lazy(() => import('./pages/DashboardExecutivo'))
@@ -21,12 +22,8 @@ const CentralArquivos = lazy(() => import('./pages/CentralArquivos'))
 const FotoBitfin = lazy(() => import('./pages/FotoBitfin'))
 const MapaGarantias = lazy(() => import('./pages/MapaGarantias'))
 
-function Carregando() {
-  return (
-    <div className="flex h-64 items-center justify-center text-sm" style={{ color: 'var(--cor-texto-secundario)' }} role="status">
-      Carregando…
-    </div>
-  )
+function CarregandoTela() {
+  return <Carregando forma="tela" />
 }
 
 /** 1.2: a importação por planilha só abre se o servidor a mantiver habilitada
@@ -34,7 +31,7 @@ function Carregando() {
 function ImportacaoContingencia() {
   const q = useQuery(consultas.situacaoFoto())
   const habilitada = q.isError ? false : (q.data?.planilhaHabilitada ?? null)
-  if (habilitada === null) return <Carregando />
+  if (habilitada === null) return <CarregandoTela />
   return habilitada ? <ImportacaoSemanal /> : <Navigate to="/" replace />
 }
 
@@ -83,7 +80,7 @@ export default function App() {
             key={rota}
             path={rota}
             element={
-              <Suspense fallback={<Carregando />}>
+              <Suspense fallback={<CarregandoTela />}>
                 {gestao ? (
                   <SoGestao>
                     <Pagina />

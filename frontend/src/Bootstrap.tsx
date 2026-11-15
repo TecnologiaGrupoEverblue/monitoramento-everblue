@@ -9,8 +9,10 @@ import { FiltrosProvider } from './contexts/FiltrosContext'
 import { SessaoProvider } from './contexts/SessaoContext'
 import LoginEmergencia from './pages/LoginEmergencia'
 import Login from './pages/Login'
+import AcessoNegado from './pages/AcessoNegado'
+import { Carregando, ErroCarga } from './components/ui/EstadoCarga'
 
-const ROTAS_PUBLICAS = ['/login', '/entrar/emergencia']
+const ROTAS_PUBLICAS = ['/login', '/entrar/emergencia', '/acesso-negado']
 
 function AreaAutenticada() {
   const sessao = useQuery(consultas.sessao())
@@ -28,13 +30,8 @@ function AreaAutenticada() {
   if (erro) {
     return (
       <div className="tela-cheia flex items-center justify-center p-6 text-center">
-        <div className="cartao-vidro max-w-md p-6">
-          <p className="mb-2 text-lg font-bold" style={{ color: 'var(--cor-critico)' }}>
-            Não foi possível carregar o Monitoramento
-          </p>
-          <p className="text-sm" style={{ color: 'var(--cor-texto-secundario)' }}>
-            {erro}
-          </p>
+        <div className="max-w-md text-left">
+          <ErroCarga titulo="Não foi possível carregar o Monitoramento." erro={new Error(erro)} aoTentarDeNovo={() => window.location.reload()} />
         </div>
       </div>
     )
@@ -42,12 +39,17 @@ function AreaAutenticada() {
 
   if (!usuario) {
     return (
-      <div className="tela-cheia flex items-center justify-center">
-        <div className="text-center">
-          <img src="/marca/everblue-logo-v2.png" alt="Everblue Grupo" className="mx-auto mb-4 h-14 w-auto" />
-          <p className="text-sm" style={{ color: 'var(--cor-texto-secundario)' }}>
-            Carregando o Monitoramento…
-          </p>
+      // Esqueleto da própria estrutura (menu, cabeçalho e conteúdo) enquanto a sessão carrega.
+      <div className="tela-cheia flex" role="status">
+        <span className="sr-only">Carregando o Monitoramento…</span>
+        <div className="menu-lateral hidden md:flex" aria-hidden="true" />
+        <div className="flex min-w-0 flex-1 flex-col" aria-hidden="true">
+          <div className="cabecalho">
+            <span className="esqueleto block h-4 w-64 max-w-full" />
+          </div>
+          <div className="mx-auto w-full max-w-[var(--largura-maxima)] px-4 py-6 sm:px-6">
+            <Carregando forma="tela" texto="" />
+          </div>
         </div>
       </div>
     )
@@ -72,6 +74,7 @@ export default function Bootstrap() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/entrar/emergencia" element={<LoginEmergencia />} />
+          <Route path="/acesso-negado" element={<AcessoNegado />} />
         </Routes>
       ) : (
         <AreaAutenticada />

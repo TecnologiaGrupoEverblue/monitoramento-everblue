@@ -105,10 +105,10 @@ export function EnvioArquivo({
       aoFechar={enviando ? () => cancelamento.current?.abort() : aoFechar}
       rodape={
         <>
-          <button type="button" className="botao-secundario" onClick={enviando ? () => cancelamento.current?.abort() : aoFechar}>
+          <button type="button" className="botao botao-secundario" onClick={enviando ? () => cancelamento.current?.abort() : aoFechar}>
             {enviando ? 'Cancelar envio' : 'Fechar'}
           </button>
-          <button type="button" className="botao-primario" disabled={!arquivo || enviando || recusado} onClick={() => void enviar()}>
+          <button type="button" className="botao botao-primario" disabled={!arquivo || enviando || recusado} onClick={() => void enviar()}>
             <FileUp className="h-4 w-4" /> {enviando ? `Enviando ${Math.round((progresso ?? 0) * 100)}%` : 'Enviar'}
           </button>
         </>
@@ -116,7 +116,7 @@ export function EnvioArquivo({
     >
       <div className="flex flex-col gap-4">
         <label
-          className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-8 text-center"
+          className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[var(--raio-cartao)] border-2 border-dashed px-4 py-8 text-center"
           style={{ borderColor: 'var(--cor-borda-forte)' }}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
@@ -187,7 +187,7 @@ export function EnvioArquivo({
           </p>
         )}
         {erro && (
-          <p role="alert" className="rounded-lg px-3 py-2 text-sm" style={{ color: 'var(--cor-critico)', background: 'var(--cor-critico-fundo)' }}>
+          <p role="alert" className="aviso aviso-erro">
             {erro}
           </p>
         )}

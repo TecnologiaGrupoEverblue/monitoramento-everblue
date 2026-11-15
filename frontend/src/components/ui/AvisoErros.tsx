@@ -25,11 +25,11 @@ export default function AvisoErros() {
   return (
     <div className="sem-impressao fixed bottom-4 right-4 z-[60] flex w-[min(420px,calc(100vw-2rem))] flex-col gap-2" role="alert" aria-live="assertive">
       {avisos.map((a) => (
-        <div key={a.id} className="flex items-start gap-3 rounded-xl border border-[#f87171]/30 bg-[#1a0f2e]/95 p-3 text-sm text-white shadow-lg backdrop-blur-md">
-          <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-[#f87171]" />
+        <div key={a.id} className="aviso aviso-erro items-center" style={{ background: 'var(--painel)', boxShadow: 'var(--sombra-painel)' }}>
+          <AlertTriangle className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
           <p className="flex-1">{a.mensagem}</p>
-          <button onClick={() => setAvisos((l) => l.filter((x) => x.id !== a.id))} aria-label="Fechar aviso" className="text-white/50 hover:text-white">
-            <X className="h-4 w-4" />
+          <button type="button" onClick={() => setAvisos((l) => l.filter((x) => x.id !== a.id))} aria-label="Fechar aviso" className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-[var(--raio-campo)] hover:bg-white/10">
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       ))}

@@ -77,7 +77,7 @@ export default function Historico() {
                   setTipo(v)
                   setLimite(50)
                 }}
-                className={`${tipo === v ? 'botao-primario' : 'botao-secundario'} min-h-[40px] px-3 text-xs`}
+                className={`aba ${tipo === v ? 'selecionado' : ''}`}
               >
                 {r}
               </button>
@@ -134,7 +134,7 @@ export default function Historico() {
                 {linhaDoTempo.length} de {filtradas.length}
               </span>
               {filtradas.length > linhaDoTempo.length && (
-                <button type="button" className="botao-secundario min-h-[40px] px-3 text-xs" onClick={() => setLimite((l) => l + 50)}>
+                <button type="button" className="botao botao-secundario min-h-[40px] px-3 text-xs" onClick={() => setLimite((l) => l + 50)}>
                   Mostrar mais 50
                 </button>
               )}
