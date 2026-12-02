@@ -1,12 +1,13 @@
 /**
- * Mapa de Garantias (1.2): o especialista escolhe os clientes pelo CNPJ e os
- * e-mails em cópia; o mapa é calculado sobre a última foto do Bitfin e sai por
- * e-mail todos os dias após a foto agendada (cada responsável recebe os seus
- * clientes; as cópias recebem todos).
+ * Mapa de Garantias: o especialista escolhe os clientes pelo CNPJ e os e-mails
+ * em cópia; o mapa é calculado sobre a última foto do Bitfin.
+ * 1.7.0: envio manual — prévia, conferência do PDF, aprovação e envio em
+ * segundo plano (cada responsável recebe os seus clientes; as cópias, todos).
+ * Por cliente: dedução da cobrança vinculada e exclusão de títulos do cálculo.
  */
-import { useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
@@ -16,8 +17,10 @@ import {
   esquemaTextoMapa,
   lerValorBr,
 } from "@monitoramento/dominio";
-import { Download, Mail, Plus, Send, Trash2 } from "lucide-react";
+import { Mail, Plus, Trash2 } from "lucide-react";
 import { Painel } from "../components/ui/Card";
+import { PainelEnvioMapa } from "../components/mapa/PainelEnvioMapa";
+import { TitulosClienteMapa } from "../components/mapa/TitulosClienteMapa";
 import { useSessao } from "../contexts/SessaoContext";
 import { ErroApi } from "../api/cliente";
 import { mapaGarantiasRepository } from "../repositories";
@@ -57,6 +60,8 @@ const formatarDoc = (d: string) =>
     : d.length === 11
       ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`
       : d;
+/** Colunas da tabela do mapa (o painel aberto ocupa todas). */
+const COLUNAS_TABELA = 15;
 const PAPEL: Record<string, string> = {
   GERENTE: "Gerente",
   ASSISTENTE: "Assistente",
@@ -81,7 +86,7 @@ const esquemaValorDeducao = z
     }
     return n;
   })
-  .pipe(esquemaConfigMapaCliente.shape.deducoes.element.shape.valor);
+  .pipe(esquemaConfigMapaCliente.shape.deducaoCobranca.unwrap().shape.valor);
 const textoOpcional = z
   .string()
   .trim()
@@ -89,9 +94,23 @@ const textoOpcional = z
   .pipe(esquemaTextoMapa.nullable());
 const esquemaFormConfig = z.object({
   contasGraficas: z.array(z.number().int().positive()),
-  deducoes: z.array(
-    z.object({ valor: esquemaValorDeducao, justificativa: esquemaTextoMapa }),
-  ),
+  // Dedução da cobrança vinculada (1.7.0): os dois vazios = sem dedução.
+  deducao: z
+    .object({ valor: z.string(), justificativa: z.string() })
+    .transform((d, ctx) => {
+      if (!d.valor.trim() && !d.justificativa.trim()) return null;
+      const valor = esquemaValorDeducao.safeParse(d.valor);
+      if (!valor.success) {
+        ctx.addIssue({ code: "custom", path: ["valor"], message: valor.error.issues[0]?.message ?? "Valor inválido." });
+        return z.NEVER;
+      }
+      const justificativa = esquemaTextoMapa.safeParse(d.justificativa);
+      if (!justificativa.success) {
+        ctx.addIssue({ code: "custom", path: ["justificativa"], message: "Justificativa obrigatória (mínimo 3 caracteres)." });
+        return z.NEVER;
+      }
+      return { valor: valor.data, justificativa: justificativa.data };
+    }),
   concentracaoExcedida: textoOpcional,
   sacadoComRestricao: textoOpcional,
 });
@@ -124,8 +143,19 @@ function Aviso({
 export default function MapaGarantias() {
   const { pode } = useSessao();
   const clienteConsultas = useQueryClient();
-  const telaQ = useQuery(consultas.telaMapa());
-  const enviosQ = useQuery(consultas.enviosMapa());
+  // Enquanto houver e-mail na fila, a tela acompanha o andamento sozinha.
+  const telaQ = useQuery({
+    ...consultas.telaMapa(),
+    refetchInterval: (q) => (q.state.data?.previa?.fila?.pendentes ? 3000 : false),
+  });
+  const emEnvio = Boolean(telaQ.data?.previa?.fila?.pendentes);
+  const enviosQ = useQuery({ ...consultas.enviosMapa(), refetchInterval: emEnvio ? 3000 : false });
+  // Quando a fila esvazia, o histórico de envios é buscado de novo.
+  const estavaEnviando = useRef(false);
+  useEffect(() => {
+    if (estavaEnviando.current && !emEnvio) void enviosQ.refetch();
+    estavaEnviando.current = emEnvio;
+  }, [emEnvio, enviosQ]);
   const tela = telaQ.data;
   const envios = enviosQ.data ?? [];
   const [mensagem, setMensagem] = useState<{
@@ -133,6 +163,18 @@ export default function MapaGarantias() {
     texto: string;
   } | null>(null);
   const [aberto, setAberto] = useState<string | null>(null);
+  // Largura visível da área da tabela (o painel aberto acompanha).
+  const rolagem = useRef<HTMLDivElement>(null);
+  const [larguraVisivel, setLarguraVisivel] = useState(0);
+  useEffect(() => {
+    const el = rolagem.current;
+    if (!el) return;
+    const medir = () => setLarguraVisivel(el.clientWidth);
+    medir();
+    const obs = new ResizeObserver(medir);
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [aberto]);
   const podeEditar = pode("analista");
 
   // Toda alteração passa por aqui: grava, e a tela do mapa é buscada de novo.
@@ -159,23 +201,6 @@ export default function MapaGarantias() {
     }
   }
 
-  const envio = useMutation({
-    mutationFn: mapaGarantiasRepository.enviar,
-    onMutate: () => setMensagem(null),
-    onSuccess: (r) =>
-      setMensagem({
-        tipo: r.falhas > 0 || r.naoEnviados > 0 ? "atencao" : "normal",
-        texto: `Mapa enviado para ${r.enviados} destinatário(s)${r.falhas ? ` · ${r.falhas} falha(s)` : ""}${r.naoEnviados ? ` · ${r.naoEnviados} não enviado(s) (envio de e-mail desligado no servidor)` : ""}.`,
-      }),
-    onError: (e) =>
-      setMensagem({
-        tipo: "critico",
-        texto: e instanceof ErroApi ? e.message : "Não foi possível enviar.",
-      }),
-    onSettled: () => invalidar(clienteConsultas, "mapa"),
-  });
-  const enviando = envio.isPending;
-
   if (telaQ.isError)
     return <ErroCarga erro={telaQ.error} aoTentarDeNovo={() => void telaQ.refetch()} />;
   if (!tela) return <Carregando forma="tela" />;
@@ -191,19 +216,19 @@ export default function MapaGarantias() {
           Mapa de Garantias
         </h1>
         <p className="text-sm" style={{ color: "var(--cor-texto-secundario)" }}>
-          Calculado sobre a última foto do Bitfin e enviado por e-mail todos os
-          dias após a foto agendada: gerente, assistente e superiores do
-          cadastro do cliente no Bitfin recebem os seus clientes; os e-mails em
-          cópia recebem todos.
+          Calculado sobre a última foto do Bitfin. O envio é manual: gere a
+          prévia, confira o PDF e aprove; os e-mails saem em segundo plano.
+          Gerente, assistente e superiores do cadastro do cliente no Bitfin
+          recebem os seus clientes; os e-mails em cópia recebem todos.
         </p>
       </div>
 
       {!tela.envioLigado && (
         <Aviso tipo="atencao">
-          O envio automático de e-mail ainda não foi ligado no servidor
+          O envio de e-mail ainda não foi ligado no servidor
           (CONFIGURAR-EMAIL). Os clientes e as cópias cadastrados aqui ficam
-          valendo: até lá, o mapa é calculado e cada envio fica registrado como
-          "não enviado".
+          valendo: até lá, o mapa é calculado e cada envio aprovado fica
+          registrado como "não enviado".
         </Aviso>
       )}
       {mensagem && <Aviso tipo={mensagem.tipo}>{mensagem.texto}</Aviso>}
@@ -229,48 +254,14 @@ export default function MapaGarantias() {
                 .join(", ")}
             </p>
           )}
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              className="botao botao-primario inline-flex items-center gap-2"
-              onClick={() => envio.mutate()}
-              disabled={
-                !podeEditar ||
-                enviando ||
-                !calculado ||
-                calculado.linhas.length === 0
-              }
-            >
-              <Send size={16} aria-hidden />{" "}
-              {enviando ? "Enviando…" : "Enviar agora"}
-            </button>
-            {calculado && (
-              <a
-                className="botao botao-secundario inline-flex items-center gap-2"
-                href={mapaGarantiasRepository.urlPdf}
-              >
-                <Download size={16} aria-hidden /> Baixar PDF
-              </a>
-            )}
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="h-4 w-4"
-                checked={tela.envioDiarioAtivo}
-                disabled={!pode("admin")}
-                onChange={(e) => {
-                  // Lê o valor AGORA: a função abaixo roda depois, quando o
-                  // React já voltou a caixa ao valor controlado (era isso que
-                  // fazia "desligar" gravar ligado de novo).
-                  const ativo = e.target.checked;
-                  void executar(
-                    () => mapaGarantiasRepository.definirEnvioDiario(ativo),
-                    ativo ? "Envio diário ligado." : "Envio diário desligado.",
-                  );
-                }}
-              />
-              Envio diário automático (após a foto agendada)
-            </label>
-          </div>
+          <PainelEnvioMapa
+            previa={tela.previa}
+            calculado={calculado}
+            podeEditar={podeEditar}
+            envioLigado={tela.envioLigado}
+            ocupado={acao.isPending}
+            executar={executar}
+          />
         </div>
       </Painel>
 
@@ -339,9 +330,10 @@ export default function MapaGarantias() {
       </div>
 
       {calculado && calculado.linhas.length > 0 && (
-        <Painel titulo="Mapa (clique no cliente para ajustar contas gráficas e campos manuais)">
+        <Painel titulo="Mapa (clique no cliente para ajustar: dedução, títulos, contas gráficas e campos manuais)">
           <div
-            className="max-h-[640px] overflow-auto border"
+            ref={rolagem}
+            className={`${aberto ? "" : "max-h-[640px]"} overflow-auto border`}
             tabIndex={0}
             role="region"
             aria-label="Tabela do Mapa de Garantias (role para os lados e para baixo)"
@@ -366,7 +358,6 @@ export default function MapaGarantias() {
                     "Vencidos (vagão)",
                     "Manifesto",
                     "Prorrogados",
-                    "Ded. manuais",
                     "Válidas",
                     "Contas gráficas",
                     "Garantia total",
@@ -389,63 +380,63 @@ export default function MapaGarantias() {
                     .replace(/\D/g, "")
                     .replace(/^0(\d{14})$/, "$1");
                   return (
-                    <LinhaMapa
-                      key={doc}
-                      linha={l}
-                      documento={doc}
-                      aberta={aberto === doc}
-                      aoAlternar={() =>
-                        setAberto((a) => (a === doc ? null : doc))
-                      }
-                    />
+                    <Fragment key={doc}>
+                      <LinhaMapa
+                        linha={l}
+                        documento={doc}
+                        aberta={aberto === doc}
+                        aoAlternar={() =>
+                          setAberto((a) => (a === doc ? null : doc))
+                        }
+                      />
+                      {aberto === doc && (
+                        <tr>
+                          <td colSpan={COLUNAS_TABELA} className="p-0">
+                            {/* Painel do cliente logo abaixo da linha; fica
+                                parado na largura visível quando a tabela
+                                rola para os lados. */}
+                            <div
+                              className="sticky left-0 flex flex-col gap-4 p-4"
+                              style={{
+                                width: larguraVisivel || undefined,
+                                background: "var(--ouro-fundo)",
+                              }}
+                            >
+                              <EdicaoCliente
+                                key={doc}
+                                linha={l}
+                                config={tela.configs[doc]}
+                                podeEditar={podeEditar}
+                                aoSalvar={(c) =>
+                                  executar(
+                                    () => mapaGarantiasRepository.salvarConfig(doc, c),
+                                    "Ajustes salvos.",
+                                  )
+                                }
+                              />
+                              <TitulosClienteMapa documento={doc} podeEditar={podeEditar} />
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   );
                 })}
               </tbody>
             </table>
           </div>
-          {(() => {
-            const l = calculado.linhas.find(
-              (x) =>
-                x.documento.replace(/\D/g, "").replace(/^0(\d{14})$/, "$1") ===
-                aberto,
-            );
-            if (!l || !aberto) return null;
-            return (
-              <div
-                className="mt-3 rounded-[var(--raio-campo)] border p-3"
-                style={{ borderColor: "var(--cor-borda-forte)" }}
-              >
-                <p
-                  className="mb-2 font-semibold"
-                  style={{ color: "var(--cor-primaria)" }}
-                >
-                  {l.nome}
-                </p>
-                <EdicaoCliente
-                  key={aberto}
-                  linha={l}
-                  config={tela.configs[aberto]}
-                  podeEditar={podeEditar}
-                  aoSalvar={(c) =>
-                    executar(
-                      () => mapaGarantiasRepository.salvarConfig(aberto, c),
-                      "Ajustes salvos.",
-                    )
-                  }
-                />
-              </div>
-            );
-          })()}
           <p
             className="mt-2 text-xs"
             style={{ color: "var(--cor-texto-secundario)" }}
           >
-            Garantias válidas = cobrança vinculada − vencidos (efeito vagão:
-            todo o saldo dos sacados com algum título vencido) − manifesto
-            (lastro inconsistente, transação desconhecida e não concluída, fora
-            do vagão) − prorrogados − deduções manuais. Garantia total = válidas
-            + contas gráficas. Outras garantias não entram. Cada título é
-            deduzido uma única vez. ILM fora do cálculo por enquanto.
+            Cob. vinculada = títulos em aberto da Cobrança Vinculada no Bitfin −
+            títulos excluídos do cálculo − dedução informada. Garantias válidas
+            = cob. vinculada − vencidos (efeito vagão: todo o saldo dos sacados
+            com algum título vencido) − manifesto (lastro inconsistente,
+            transação desconhecida e não concluída, fora do vagão) −
+            prorrogados. Garantia total = válidas + contas gráficas. Outras
+            garantias não entram. Cada título é deduzido uma única vez. ILM fora
+            do cálculo por enquanto.
           </p>
         </Painel>
       )}
@@ -461,7 +452,12 @@ export default function MapaGarantias() {
             Nenhum envio ainda.
           </p>
         ) : (
-          <div className="max-h-[420px] overflow-auto">
+          <div
+            className="max-h-[420px] overflow-auto"
+            tabIndex={0}
+            role="region"
+            aria-label="Histórico de envios (role para ver mais)"
+          >
             <table className="tabela w-full min-w-[640px] text-sm">
               <thead
                 className="border-b text-[12px]"
@@ -492,8 +488,8 @@ export default function MapaGarantias() {
                         style={{ color: "var(--cor-texto-secundario)" }}
                       >
                         {e.origem === "AGENDADO"
-                          ? "Diário"
-                          : `Manual · ${e.solicitadoPorNome ?? "—"}`}
+                          ? "Automático (aviso/antigo diário)"
+                          : `Aprovado · ${e.solicitadoPorNome ?? "—"}`}
                       </span>
                     </td>
                     <td className="px-2 py-1.5 break-all">
@@ -696,11 +692,17 @@ function LinhaMapa({
       <td className={celula}>{moeda(l.riscoNotaComercial)}</td>
       <td className={celula}>{pct(l.exigenciaPerc)}</td>
       <td className={celula}>{moeda(l.exigibilidade)}</td>
-      <td className={celula}>{moeda(l.cobrancaVinculada)}</td>
+      <td className={celula}>
+        {moeda(l.cobrancaVinculada)}
+        {(l.titulosExcluidos.quantidade > 0 || l.deducaoCobranca) && (
+          <span className="block text-[11px]" style={{ color: "var(--ouro)" }}>
+            ajustada
+          </span>
+        )}
+      </td>
       <td className={celula}>{moeda(l.efeitoVagao)}</td>
       <td className={celula}>{moeda(l.totalManifesto)}</td>
       <td className={celula}>{moeda(l.prorrogados)}</td>
-      <td className={celula}>{moeda(l.deducoesManuais)}</td>
       <td className={celula}>{moeda(l.garantiasValidas)}</td>
       <td className={celula}>{moeda(l.totalContasGraficas)}</td>
       <td className={`${celula} font-semibold`}>{moeda(l.garantiaTotal)}</td>
@@ -724,7 +726,7 @@ function EdicaoCliente({
   podeEditar: boolean;
   aoSalvar: (c: {
     contasGraficas: number[] | null;
-    deducoes: { valor: number; justificativa: string }[];
+    deducaoCobranca: { valor: number; justificativa: string } | null;
     concentracaoExcedida: string | null;
     sacadoComRestricao: string | null;
   }) => Promise<boolean>;
@@ -736,33 +738,63 @@ function EdicaoCliente({
         contasGraficas: l.contasGraficas
           .filter((c) => c.incluida)
           .map((c) => c.contaCorrenteId),
-        deducoes: (config?.deducoes ?? []).map((d) => ({
-          valor: String(d.valor).replace(".", ","),
-          justificativa: d.justificativa,
-        })),
+        deducao: {
+          valor: config?.deducaoCobranca
+            ? config.deducaoCobranca.valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+            : "",
+          justificativa: config?.deducaoCobranca?.justificativa ?? "",
+        },
         concentracaoExcedida: config?.concentracaoExcedida?.texto ?? "",
         sacadoComRestricao: config?.sacadoComRestricao?.texto ?? "",
       },
     });
-  const deducoes = useFieldArray({ control, name: "deducoes" });
   const contas = useWatch({ control, name: "contasGraficas" });
   const salvando = formState.isSubmitting;
   const erros = formState.errors;
-  const erro =
-    erros.deducoes?.root?.message ??
-    (Array.isArray(erros.deducoes) && erros.deducoes.some(Boolean)
-      ? "Cada dedução precisa de valor maior que zero e justificativa (mínimo 3 caracteres)."
-      : null);
+  const erro = erros.deducao?.valor?.message ?? erros.deducao?.justificativa?.message ?? erros.deducao?.message ?? null;
   const salvar = handleSubmit(async (dados) => {
-    await aoSalvar(dados);
+    await aoSalvar({
+      contasGraficas: dados.contasGraficas,
+      deducaoCobranca: dados.deducao,
+      concentracaoExcedida: dados.concentracaoExcedida,
+      sacadoComRestricao: dados.sacadoComRestricao,
+    });
   });
-  const campoInvalido = (i: number, c: "valor" | "justificativa") =>
-    Boolean(Array.isArray(erros.deducoes) && erros.deducoes[i]?.[c]);
-
   const linhaTexto = "text-xs";
   return (
     <div className="grid gap-4 text-sm lg:grid-cols-2">
       <div className="flex flex-col gap-3">
+        <div>
+          <p
+            className="mb-1 text-xs font-semibold"
+            style={{ color: "var(--cor-texto-secundario)" }}
+          >
+            Cobrança vinculada considerada
+          </p>
+          <dl
+            className="numeros-tabulares grid max-w-xl grid-cols-[1fr_auto] gap-x-6 gap-y-1 rounded-[var(--raio-campo)] border px-3 py-2"
+            style={{ borderColor: "var(--cor-borda)" }}
+          >
+            <dt>Títulos em aberto da Cobrança Vinculada (Bitfin)</dt>
+            <dd className="text-right">{moeda(l.cobrancaVinculadaBitfin)}</dd>
+            <dt style={{ color: "var(--ouro)" }}>
+              (−) {l.titulosExcluidos.quantidade} título(s) excluído(s) do cálculo
+            </dt>
+            <dd className="text-right" style={{ color: "var(--ouro)" }}>
+              {moeda(l.titulosExcluidos.valor)}
+            </dd>
+            <dt style={{ color: "var(--ouro)" }}>(−) Dedução informada</dt>
+            <dd className="text-right" style={{ color: "var(--ouro)" }}>
+              {moeda(l.deducaoCobranca?.valor ?? 0)}
+            </dd>
+            <dt className="border-t pt-1 font-semibold" style={{ borderColor: "var(--cor-borda)" }}>
+              = Cob. vinculada total
+            </dt>
+            <dd className="border-t pt-1 text-right font-semibold" style={{ borderColor: "var(--cor-borda)" }}>
+              {moeda(l.cobrancaVinculada)}
+            </dd>
+          </dl>
+        </div>
         <div>
           <p
             className="mb-1 text-xs font-semibold"
@@ -843,62 +875,33 @@ function EdicaoCliente({
             className="mb-1 text-xs font-semibold"
             style={{ color: "var(--cor-texto-secundario)" }}
           >
-            Deduções manuais (com justificativa)
+            Dedução da cobrança vinculada (sempre subtrai)
           </p>
-          {deducoes.fields.map((d, i) => (
-            <div key={d.id} className="mb-1 flex flex-wrap gap-2">
-              <input
-                className="campo w-36"
-                inputMode="decimal"
-                placeholder="Valor (R$)"
-                {...register(`deducoes.${i}.valor`)}
-                aria-invalid={campoInvalido(i, "valor")}
-                disabled={!podeEditar}
-                aria-label="Valor da dedução"
-              />
-              <input
-                className="campo min-w-0 flex-1"
-                placeholder="Justificativa"
-                {...register(`deducoes.${i}.justificativa`)}
-                aria-invalid={campoInvalido(i, "justificativa")}
-                disabled={!podeEditar}
-                maxLength={1000}
-                aria-label="Justificativa da dedução"
-              />
-              {podeEditar && (
-                <button
-                  type="button"
-                  className="botao botao-secundario min-h-[40px] min-w-[44px] px-2"
-                  onClick={() => deducoes.remove(i)}
-                  aria-label="Remover dedução"
-                >
-                  <Trash2 size={16} aria-hidden />
-                </button>
-              )}
-            </div>
-          ))}
-          {(config?.deducoes ?? []).length > 0 && (
-            <p
-              className="text-[11px]"
-              style={{ color: "var(--cor-texto-secundario)" }}
-            >
-              {(config?.deducoes ?? [])
-                .map(
-                  (d) =>
-                    `${d.responsavel} em ${d.data.split("-").reverse().join("/")}`,
-                )
-                .join(" · ")}
-            </p>
-          )}
-          {podeEditar && (
-            <button
-              type="button"
-              className="botao botao-secundario mt-1 inline-flex items-center gap-1"
-              onClick={() => deducoes.append({ valor: "", justificativa: "" })}
-            >
-              <Plus size={14} aria-hidden /> Dedução
-            </button>
-          )}
+          <div className="flex flex-wrap gap-2">
+            <input
+              className="campo w-40"
+              inputMode="decimal"
+              placeholder="Valor (R$)"
+              {...register("deducao.valor")}
+              aria-invalid={Boolean(erros.deducao?.valor)}
+              disabled={!podeEditar}
+              aria-label="Valor a deduzir da cobrança vinculada"
+            />
+            <input
+              className="campo min-w-0 flex-1"
+              placeholder="Justificativa"
+              {...register("deducao.justificativa")}
+              aria-invalid={Boolean(erros.deducao?.justificativa)}
+              disabled={!podeEditar}
+              maxLength={1000}
+              aria-label="Justificativa da dedução"
+            />
+          </div>
+          <p className="mt-1 text-[11px]" style={{ color: "var(--cor-texto-secundario)" }}>
+            {config?.deducaoCobranca
+              ? `${config.deducaoCobranca.responsavel} em ${config.deducaoCobranca.data.split("-").reverse().join("/")}. Deixe os dois campos vazios para tirar a dedução.`
+              : "Sem dedução. O valor não pode passar da cobrança vinculada."}
+          </p>
         </div>
         <label className="flex flex-col gap-1">
           <span

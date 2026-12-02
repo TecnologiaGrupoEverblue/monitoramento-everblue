@@ -32,7 +32,6 @@ import type { ArquivoRepositorio } from '../repositorios/arquivoRepositorio'
 import type { AuditoriaRepositorio } from '../repositorios/auditoriaRepositorio'
 import type { ClassificacaoRepositorio } from '../repositorios/classificacaoRepositorio'
 import type { ClienteRepositorio } from '../repositorios/clienteRepositorio'
-import type { ComiteRepositorio } from '../repositorios/comiteRepositorio'
 import { ErroFotoEmAndamento, type ClienteFoto, type ExecucaoFoto, type FotoRepositorio, type OrigemFoto, type PosicaoSemanalFoto } from '../repositorios/fotoRepositorio'
 import type { SnapshotRepositorio } from '../repositorios/snapshotRepositorio'
 import { ErroBitfin } from '../infra/gatewayLegado'
@@ -76,7 +75,6 @@ export class ServicoFotoBitfin {
     private readonly importacao: ServicoImportacao,
     private readonly clientes: ClienteRepositorio,
     private readonly snapshots: SnapshotRepositorio,
-    private readonly comites: ComiteRepositorio,
     private readonly classificacoes: ClassificacaoRepositorio,
     private readonly armazenamento: ArmazenamentoArquivos,
     private readonly arquivos: ArquivoRepositorio,
@@ -239,7 +237,10 @@ export class ServicoFotoBitfin {
       let snapshots = 0
       let alertas = 0
       if (p.gravarPosicao) {
-        semanaRef = (await this.comites.proximoPlanejado())?.data ?? dataLocal()
+        // ADR-027: a posição é a da DATA DA CÓPIA (dia local). Outra cópia no
+        // mesmo dia atualiza a posição do dia; dia novo, posição nova.
+        // (Antes: data do próximo comitê sem ata — tudo ficava preso nela.)
+        semanaRef = dataLocal()
         const preview = await this.importacao.registrarFoto({
           arquivoId,
           semanaRef,
@@ -247,7 +248,7 @@ export class ServicoFotoBitfin {
           comErro: [],
           observacoes: [`Foto do Bitfin ${id}`, ...foto.divergencias.map((d) => `${d.nome} — ${d.campo}: ${d.mensagem}`)].slice(0, 200),
           usuarioId: p.solicitante.id,
-          // A última foto gravada vale até a ata do comitê (ADR-023).
+          // A última cópia do dia substitui a anterior do mesmo dia (ADR-023/027).
           substituir: true,
         })
         importacaoId = preview.importacaoId
@@ -265,13 +266,13 @@ export class ServicoFotoBitfin {
           })
           if (!r) {
             posicaoSemanal = 'JA_EXISTIA'
-            mensagem = `O comitê de ${semanaRef.split('-').reverse().join('/')} já tem ata: a posição está travada e a foto ficou no histórico.`
+            mensagem = `O comitê de ${semanaRef.split('-').reverse().join('/')} já tem ata: a posição desse dia está travada e a foto ficou no histórico.`
           } else {
             posicaoGravadaPara = semanaRef
             posicaoSemanal = 'GRAVADA'
             snapshots = r.snapshotsGravados
             alertas = r.alertasGerados
-            if (r.posicoesSubstituidas) mensagem = `${r.posicoesSubstituidas} cliente(s) já tinham posição em ${semanaRef.split('-').reverse().join('/')}: substituída por esta foto (a anterior fica no histórico).`
+            if (r.posicoesSubstituidas) mensagem = `${r.posicoesSubstituidas} cliente(s) já tinham posição em ${semanaRef.split('-').reverse().join('/')}: atualizada por esta cópia do mesmo dia (a anterior fica no histórico; os pareceres continuam).`
           }
         }
       }

@@ -61,6 +61,7 @@ import {
   type SituacaoFoto,
   type EnvioMapa,
   type TelaMapaGarantias,
+  type TituloMapa,
 } from '@monitoramento/dominio'
 import { addDays, format } from 'date-fns'
 import { api, enviarComProgresso, requisitar } from '../api/cliente'
@@ -79,7 +80,6 @@ const cod = encodeURIComponent
 export const sessaoRepository = {
   obter: () => requisitar<SessaoUsuario>('GET', `${V1}/sessao`, { tratarSessao: false }),
   modo: () => api.get<ModoAutenticacao>(`${V1}/autenticacao/modo`),
-  sair: () => api.post<void>(`${V1}/sessao/sair`),
   urlFoto: `${V1}/sessao/foto`,
   entrarEmergencia: (email: string, senha: string, destino: string) =>
     requisitar<{ destino: string }>('POST', `${V1}/autenticacao/emergencia`, { corpo: { email, senha, destino }, tratarSessao: false }),
@@ -291,13 +291,21 @@ export const mapaGarantiasRepository = {
   removerCliente: (documento: string) => requisitar<void>('DELETE', `${V1}/mapa-garantias/clientes/${cod(documento)}`),
   salvarConfig: (
     documento: string,
-    c: { contasGraficas: number[] | null; deducoes: { valor: number; justificativa: string }[]; concentracaoExcedida: string | null; sacadoComRestricao: string | null },
+    c: { contasGraficas: number[] | null; deducaoCobranca: { valor: number; justificativa: string } | null; concentracaoExcedida: string | null; sacadoComRestricao: string | null },
   ) => api.put<void>(`${V1}/mapa-garantias/clientes/${cod(documento)}/config`, c),
   incluirCopia: (email: string) => api.post<{ email: string }>(`${V1}/mapa-garantias/copias`, { email }),
   removerCopia: (email: string) => requisitar<void>('DELETE', `${V1}/mapa-garantias/copias/${cod(email)}`),
-  enviar: () => api.post<{ loteId: string; enviados: number; falhas: number; naoEnviados: number }>(`${V1}/mapa-garantias/enviar`),
-  definirEnvioDiario: (ativo: boolean) => api.put<void>(`${V1}/mapa-garantias/envio-diario`, { ativo }),
-  urlPdf: `${V1}/mapa-garantias/pdf`,
+  // 1.7.0: títulos do cliente e exclusão do cálculo (por cliente, com justificativa).
+  titulos: (documento: string) => api.get<{ fotoId: string; titulos: TituloMapa[] }>(`${V1}/mapa-garantias/clientes/${cod(documento)}/titulos`),
+  excluirTitulo: (documento: string, tituloId: number, justificativa: string) =>
+    api.post<{ tituloId: number }>(`${V1}/mapa-garantias/clientes/${cod(documento)}/titulos/${tituloId}/exclusao`, { justificativa }),
+  desfazerExclusao: (documento: string, tituloId: number) => requisitar<void>('DELETE', `${V1}/mapa-garantias/clientes/${cod(documento)}/titulos/${tituloId}/exclusao`),
+  // 1.7.0: envio manual — prévia, conferência, aprovação; os e-mails saem em segundo plano.
+  gerarPrevia: () => api.post<{ previaId: string; clientes: number; destinatarios: number }>(`${V1}/mapa-garantias/previas`),
+  aprovarPrevia: (id: string) => api.post<{ loteId: string; destinatarios: number }>(`${V1}/mapa-garantias/previas/${cod(id)}/aprovar`),
+  descartarPrevia: (id: string) => api.post<void>(`${V1}/mapa-garantias/previas/${cod(id)}/descartar`),
+  reenviarFalhas: (id: string) => api.post<{ reenfileirados: number }>(`${V1}/mapa-garantias/previas/${cod(id)}/reenviar-falhas`),
+  urlPdfPrevia: (id: string) => `${V1}/mapa-garantias/previas/${cod(id)}/pdf`,
 }
 
 // ------------------------------------------------------------------ Central de Arquivos (MinIO)

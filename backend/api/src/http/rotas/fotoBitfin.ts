@@ -9,6 +9,7 @@ import { esquemaAgendamentoFotoCorpo, esquemaTirarFoto } from '@monitoramento/do
 import type { Dependencias } from '../../composicao'
 import { exigir, exigirGestao } from '../autenticacao'
 import { ErroHttp } from '../erros'
+import { dataLocal } from '../../servicos/servicoFotoBitfin'
 
 const uuid = z.string().uuid()
 
@@ -39,6 +40,8 @@ export async function rotasFotoBitfin(app: FastifyInstance, deps: Dependencias):
       ultimaConcluida,
       agendamento,
       proximoComite: proximoComite?.data ?? null,
+      // Data em que uma cópia gravada agora entra como posição (ADR-027).
+      dataPosicao: dataLocal(),
     }
   })
 

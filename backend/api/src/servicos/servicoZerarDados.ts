@@ -49,6 +49,9 @@ export const TABELAS_APAGADAS = [
   'mapa_config_cliente',
   'mapa_copia',
   'mapa_envio',
+  'mapa_envio_fila',
+  'mapa_previa',
+  'mapa_titulo_excluido',
   'movimento_conta_mensal',
   'plano_acao',
   'plataforma',
@@ -149,7 +152,8 @@ export class ServicoZerarDados {
       usuariosMantidos = await this.usuarios(cliente)
       await cliente.query(`TRUNCATE TABLE ${[...TABELAS_APAGADAS, ...TABELAS_REINICIADAS].join(', ')} RESTART IDENTITY`)
       await cliente.query('INSERT INTO foto_agendamento (id) VALUES (1)')
-      await cliente.query('INSERT INTO mapa_agendamento (id) VALUES (1)')
+      // 1.7.0: o envio automático do mapa não existe mais (envio manual e aprovado).
+      await cliente.query('INSERT INTO mapa_agendamento (id, ativo) VALUES (1, FALSE)')
       const total = Object.values(linhas).reduce((a, b) => a + b, 0)
       // Primeiro registro da nova trilha: o que foi apagado, por quem e quando.
       await cliente.query(

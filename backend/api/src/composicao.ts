@@ -47,7 +47,7 @@ import { AgendadorFoto, ServicoFotoBitfin } from './servicos/servicoFotoBitfin'
 import { IntegracaoRepositorio } from './repositorios/integracaoRepositorio'
 import type { GatewayLegado } from './infra/gatewayLegado'
 import { MapaRepositorio } from './repositorios/mapaRepositorio'
-import { ServicoMapaGarantias } from './servicos/servicoMapaGarantias'
+import { FilaMapaGarantias, ServicoMapaGarantias } from './servicos/servicoMapaGarantias'
 import { criarEnviadorEmail, type EnviadorEmail } from './infra/email'
 
 export interface Dependencias {
@@ -100,6 +100,7 @@ export interface Dependencias {
   /** Gateway do Bitfin (estado do disjuntor/fila) — null com leitor de teste. */
   gatewayBitfin: GatewayLegado | null
   agendadorFoto: AgendadorFoto
+  filaMapa: FilaMapaGarantias
 }
 
 export function comporDependencias(cfg: Configuracao, sobrescritas: { banco?: Banco; armazenamento?: ArmazenamentoArquivos; fonteFoto?: FonteFoto; leitorBitfin?: LeitorBitfin; email?: EnviadorEmail; log?: { info: (o: object, m: string) => void; error: (o: object, m: string) => void } } = {}): Dependencias {
@@ -170,7 +171,6 @@ export function comporDependencias(cfg: Configuracao, sobrescritas: { banco?: Ba
     importacao,
     repos.clientes,
     repos.snapshots,
-    repos.comites,
     repos.classificacoes,
     armazenamento,
     arquivoRepositorio,
@@ -178,7 +178,7 @@ export function comporDependencias(cfg: Configuracao, sobrescritas: { banco?: Ba
     sobrescritas.log,
     { documentos: () => mapaGarantias.documentos(), gravar: (fotoId, docs, dados) => repos.mapa.gravarFotoMapa(fotoId, docs, dados) },
   )
-  fotoBitfin.aoConcluirAgendada((execucao) => mapaGarantias.enviarDiario(execucao))
+  // 1.7.0: o mapa não sai mais sozinho depois da foto (envio manual e aprovado).
   fotoBitfin.aoFalharAgendada((execucao) => mapaGarantias.avisarFalhaDaFoto(execucao))
   const servicos = {
     carteira,
@@ -217,5 +217,6 @@ export function comporDependencias(cfg: Configuracao, sobrescritas: { banco?: Ba
     leitorBitfin,
     gatewayBitfin: leitorBitfin instanceof LeitorBitfinSqlServer ? leitorBitfin.gateway : null,
     agendadorFoto: new AgendadorFoto(fotoBitfin, repos.fotos, sobrescritas.log ?? { info: () => {}, error: () => {} }, 60_000, expurgoFotos),
+    filaMapa: new FilaMapaGarantias(mapaGarantias),
   }
 }

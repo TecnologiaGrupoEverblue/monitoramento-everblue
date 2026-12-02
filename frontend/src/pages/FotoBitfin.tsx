@@ -54,7 +54,7 @@ const ROTULO_STATUS: Record<ExecucaoFoto["status"], { texto: string; selo: "info
   FALHOU: { texto: "Falhou", selo: "erro" },
 };
 const ROTULO_POSICAO: Record<string, string> = {
-  GRAVADA: "Posição do comitê gravada",
+  GRAVADA: "Posição gravada",
   JA_EXISTIA: "Posição mantida (não substituída)",
   NAO_SOLICITADA: "Só histórico",
   NAO_GRAVADA: "Posição não gravada",
@@ -262,19 +262,16 @@ export default function FotoBitfin() {
                 disabled={!podeTirar}
               />
               <span>
-                Gravar também como posição do comitê de{" "}
-                <strong>
-                  {dataCurta(situacao.proximoComite) === "—"
-                    ? "hoje"
-                    : dataCurta(situacao.proximoComite)}
-                </strong>
+                Gravar também como posição da carteira de{" "}
+                <strong>{dataCurta(situacao.dataPosicao)}</strong>
                 <span
                   className="block text-xs"
                   style={{ color: "var(--cor-texto-secundario)" }}
                 >
-                  Gera a posição semanal, a classificação e os alertas. Se a
-                  semana já tiver posição, esta foto a substitui (a anterior
-                  fica no histórico) — até a ata do comitê ser gerada.
+                  Gera a posição do dia, a classificação e os alertas. Outra
+                  cópia no mesmo dia atualiza essa posição (a anterior fica no
+                  histórico e os pareceres continuam); num dia novo, nasce uma
+                  posição nova, com o checklist em branco.
                 </span>
               </span>
             </label>
@@ -353,7 +350,7 @@ export default function FotoBitfin() {
           className="mb-2 text-xs"
           style={{ color: "var(--cor-texto-secundario)" }}
         >
-          Guarda permanente: a foto que gravou a posição do comitê e a que
+          Guarda permanente: a foto que gravou a posição da carteira e a que
           gerou Mapa de Garantias enviado alimentam as telas e os gráficos e
           nunca são apagadas. As demais (fotos de teste ou só histórico) são
           apagadas automaticamente depois de {situacao.retencaoTesteDias} dias.
@@ -384,7 +381,7 @@ export default function FotoBitfin() {
               { chave: "clientes", titulo: "Clientes", alinhar: "right", classe: "numeros-tabulares", render: (e) => e.clientes ?? "—" },
               {
                 chave: "posicao",
-                titulo: "Posição do comitê",
+                titulo: "Posição da carteira",
                 classe: "text-xs",
                 render: (e) => (e.posicaoSemanal ? `${ROTULO_POSICAO[e.posicaoSemanal]}${e.semanaRef ? ` (${dataCurta(e.semanaRef)})` : ""}` : "—"),
               },
@@ -555,7 +552,7 @@ function PainelAgendador({
             className="text-xs font-medium"
             style={{ color: "var(--cor-texto-secundario)" }}
           >
-            Gravar a posição do comitê automaticamente
+            Gravar como posição da carteira automaticamente
           </span>
           <select
             className="campo"

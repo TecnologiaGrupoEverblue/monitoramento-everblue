@@ -198,6 +198,10 @@ export const dadosFotoExemplo: DadosFotoBitfin = {
 
 
 /** Base do Mapa de Garantias (sintética, mesma estrutura do caso GF). */
+/** Data a N dias de hoje (yyyy-MM-dd): os títulos "a vencer" do exemplo não
+ * podem virar vencidos com o passar do calendário. */
+const adiante = (dias: number) => new Date(Date.now() + dias * 86_400_000).toISOString().slice(0, 10)
+
 export const dadosMapaExemplo: import('@monitoramento/dominio').DadosMapaBitfin = {
   lidoEm: '2026-10-29T10:30:00.000Z',
   clientes: [
@@ -211,12 +215,12 @@ export const dadosMapaExemplo: import('@monitoramento/dominio').DadosMapaBitfin 
     { clienteId: 895, contaOperacionalId: 5002, contaCorrenteId: 2002, produtoId: 7, produto: 'Cobrança Vinculada', unidade: 'EverBlue Securitizadora', risco: 278758.42, prorrogados: 0, indiceLiquidez: 95.23 },
   ],
   titulos: [
-    { clienteId: 548, contaOperacionalId: 4897, sacadoId: 1, saldo: 60000, vencimento: '2026-10-20', vencimentoAtual: '2026-10-20', vencimentoOriginal: '2026-10-20', status: 6 },
-    { clienteId: 548, contaOperacionalId: 4897, sacadoId: 2, saldo: 16799.58, vencimento: '2026-11-25', vencimentoAtual: '2026-11-25', vencimentoOriginal: '2026-11-25', status: 4 },
-    { clienteId: 548, contaOperacionalId: 4897, sacadoId: 3, saldo: 883200.42, vencimento: '2026-12-15', vencimentoAtual: '2026-12-15', vencimentoOriginal: '2026-12-15', status: 6 },
+    { tituloId: 9001, clienteId: 548, contaOperacionalId: 4897, sacadoId: 1, saldo: 60000, vencimento: '2026-10-20', vencimentoAtual: '2026-10-20', vencimentoOriginal: '2026-10-20', status: 6 },
+    { tituloId: 9002, clienteId: 548, contaOperacionalId: 4897, sacadoId: 2, saldo: 16799.58, vencimento: adiante(20), vencimentoAtual: adiante(20), vencimentoOriginal: adiante(20), status: 4 },
+    { tituloId: 9003, clienteId: 548, contaOperacionalId: 4897, sacadoId: 3, saldo: 883200.42, vencimento: adiante(40), vencimentoAtual: adiante(40), vencimentoOriginal: adiante(40), status: 6 },
     // DDC: vagão de 16.821,32 (conferido centavo a centavo com a planilha)
-    { clienteId: 895, contaOperacionalId: 5002, sacadoId: 7, saldo: 16821.32, vencimento: '2026-10-10', vencimentoAtual: '2026-10-10', vencimentoOriginal: '2026-10-10', status: 9 },
-    { clienteId: 895, contaOperacionalId: 5002, sacadoId: 8, saldo: 261937.1, vencimento: '2026-11-30', vencimentoAtual: '2026-11-30', vencimentoOriginal: '2026-11-30', status: 9 },
+    { tituloId: 9004, clienteId: 895, contaOperacionalId: 5002, sacadoId: 7, saldo: 16821.32, vencimento: '2026-10-10', vencimentoAtual: '2026-10-10', vencimentoOriginal: '2026-10-10', status: 9 },
+    { tituloId: 9005, clienteId: 895, contaOperacionalId: 5002, sacadoId: 8, saldo: 261937.1, vencimento: adiante(25), vencimentoAtual: adiante(25), vencimentoOriginal: adiante(25), status: 9 },
   ],
   garantias: [
     { clienteId: 548, garantiaId: 3333, tipo: 'Recebivel', valor: null, percentual: 80, status: 2, contaOperacionalId: 4897, bemTipo: null, bemDescricao: null, valorEmGarantia: null, vencimento: null },

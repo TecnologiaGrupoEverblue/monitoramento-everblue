@@ -1,10 +1,12 @@
 /**
  * Mapa de Garantias (/api/v1/mapa-garantias). Ver: leitor. Clientes, cópias,
- * campos manuais e envio: analista. Envio diário ligado/desligado: admin.
+ * campos manuais, exclusão de títulos, prévia, aprovação e envio: analista
+ * (sempre na área de gestão: Administrador, Diretoria ou Gerente).
+ * 1.7.0: sem envio automático — prévia → conferência → aprovação → fila.
  */
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { digitosDocumento, esquemaConfigMapaCliente, esquemaCopiaMapa, esquemaEnvioDiarioMapa, esquemaInclusaoMapa } from '@monitoramento/dominio'
+import { digitosDocumento, esquemaConfigMapaCliente, esquemaCopiaMapa, esquemaExclusaoTituloMapa, esquemaInclusaoMapa } from '@monitoramento/dominio'
 import type { Dependencias } from '../../composicao'
 import { exigirGestao } from '../autenticacao'
 import { ErroHttp } from '../erros'
@@ -21,20 +23,19 @@ export async function rotasMapaGarantias(app: FastifyInstance, deps: Dependencia
   // Área de gestão (Administrador, Diretoria, Gerente na Intranet) + perfil interno.
   const leitor = { preHandler: exigirGestao(deps, 'leitor') }
   const analista = { preHandler: exigirGestao(deps, 'analista') }
-  const admin = { preHandler: exigirGestao(deps, 'admin') }
   const { repos, servicos } = deps
   const auditar = (request: { ator: { id: string; email: string } | null }, acao: string, recursoId: string, detalhes: Record<string, unknown>) =>
     repos.auditoria.registrar({ acao, atorId: request.ator!.id, atorEmail: request.ator!.email, recursoTipo: 'mapa_garantias', recursoId, detalhes })
 
   app.get('/api/v1/mapa-garantias', leitor, async () => {
-    const [calculado, clientes, copias, configs, envioDiarioAtivo] = await Promise.all([
+    const [calculado, clientes, copias, configs, previa] = await Promise.all([
       servicos.mapaGarantias.calcular(),
       repos.mapa.clientes(),
       repos.mapa.copias(),
       repos.mapa.configs(),
-      repos.mapa.envioDiarioAtivo(),
+      repos.mapa.ultimaPrevia(),
     ])
-    return { calculado, clientes, copias, configs: Object.fromEntries(configs), envioLigado: servicos.mapaGarantias.envioLigado, envioDiarioAtivo }
+    return { calculado, clientes, copias, configs: Object.fromEntries(configs), envioLigado: servicos.mapaGarantias.envioLigado, previa }
   })
 
   app.get('/api/v1/mapa-garantias/envios', leitor, () => repos.mapa.envios(100))
@@ -65,12 +66,17 @@ export async function rotasMapaGarantias(app: FastifyInstance, deps: Dependencia
     // Mantém autor e data do que não mudou; o que é novo leva quem salvou.
     const manter = <T extends { responsavel: string; data: string }>(antes: T | undefined, igual: boolean, novo: Omit<T, 'responsavel' | 'data'>) =>
       (igual && antes ? antes : { ...novo, responsavel: quem, data: hoje }) as T
+    // A dedução não pode passar da cobrança vinculada (depois das exclusões) da última foto.
+    if (corpo.deducaoCobranca) {
+      const linha = (await servicos.mapaGarantias.calcular())?.linhas.find((l) => digitosDocumento(l.documento) === doc)
+      const limite = linha ? Math.round((linha.cobrancaVinculadaBitfin - linha.titulosExcluidos.valor) * 100) / 100 : null
+      if (limite !== null && corpo.deducaoCobranca.valor > limite + 0.005)
+        throw new ErroHttp(422, `A dedução (R$ ${corpo.deducaoCobranca.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}) é maior que a cobrança vinculada deste cliente (R$ ${limite.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}).`, 'deducao_maior_que_cobranca')
+    }
+    const d = corpo.deducaoCobranca
     const config = {
       contasGraficas: corpo.contasGraficas,
-      deducoes: corpo.deducoes.map((d, i) => {
-        const a = anterior?.deducoes[i]
-        return manter(a, Boolean(a && a.valor === d.valor && a.justificativa === d.justificativa), d)
-      }),
+      deducaoCobranca: d === null ? null : manter(anterior?.deducaoCobranca ?? undefined, anterior?.deducaoCobranca?.valor === d.valor && anterior?.deducaoCobranca?.justificativa === d.justificativa, d),
       concentracaoExcedida: corpo.concentracaoExcedida === null ? null : manter(anterior?.concentracaoExcedida ?? undefined, anterior?.concentracaoExcedida?.texto === corpo.concentracaoExcedida, { texto: corpo.concentracaoExcedida }),
       sacadoComRestricao: corpo.sacadoComRestricao === null ? null : manter(anterior?.sacadoComRestricao ?? undefined, anterior?.sacadoComRestricao?.texto === corpo.sacadoComRestricao, { texto: corpo.sacadoComRestricao }),
     }
@@ -93,20 +99,64 @@ export async function rotasMapaGarantias(app: FastifyInstance, deps: Dependencia
     return reply.status(204).send()
   })
 
-  app.post('/api/v1/mapa-garantias/enviar', { ...analista, config: { rateLimit: { max: 3, timeWindow: '1 minute' } } }, (request) => {
-    const ator = request.ator!
-    return servicos.mapaGarantias.enviar({ origem: 'MANUAL', solicitante: { id: ator.id, nome: ator.nome, email: ator.email } })
+  // ------------------------------------------------------------ títulos do cliente (1.7.0)
+
+  const tituloParam = z.object({ documento, tituloId: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER) })
+
+  app.get('/api/v1/mapa-garantias/clientes/:documento/titulos', leitor, async (request) => {
+    const { documento: doc } = z.object({ documento }).parse(request.params)
+    const r = await servicos.mapaGarantias.titulos(doc)
+    if (!r) throw new ErroHttp(404, 'Cliente não encontrado na última foto do Bitfin.', 'nao_encontrado')
+    return r
   })
 
-  app.get('/api/v1/mapa-garantias/pdf', leitor, async (_, reply) => {
-    const { nome, conteudo } = await servicos.mapaGarantias.pdf()
-    return reply.header('content-type', 'application/pdf').header('content-disposition', `attachment; filename="${nome}"`).header('cache-control', 'no-store').send(conteudo)
+  app.post('/api/v1/mapa-garantias/clientes/:documento/titulos/:tituloId/exclusao', analista, async (request, reply) => {
+    const { documento: doc, tituloId } = tituloParam.parse(request.params)
+    const { justificativa } = esquemaExclusaoTituloMapa.parse(request.body)
+    const titulo = await servicos.mapaGarantias.excluirTitulo(doc, tituloId, justificativa, request.ator!.id)
+    await auditar(request, 'mapa.titulo_excluido', doc, { tituloId, justificativa, saldo: titulo.saldo, vencimento: titulo.vencimento, situacao: titulo.situacao })
+    return reply.status(201).send({ tituloId })
   })
 
-  app.put('/api/v1/mapa-garantias/envio-diario', admin, async (request, reply) => {
-    const { ativo } = esquemaEnvioDiarioMapa.parse(request.body)
-    await repos.mapa.definirEnvioDiario(ativo, request.ator!.id)
-    await auditar(request, 'mapa.envio_diario', '1', { ativo })
+  app.delete('/api/v1/mapa-garantias/clientes/:documento/titulos/:tituloId/exclusao', analista, async (request, reply) => {
+    const { documento: doc, tituloId } = tituloParam.parse(request.params)
+    const desfeita = await repos.mapa.desfazerExclusao(doc, tituloId)
+    if (!desfeita) throw new ErroHttp(404, 'Este título não está excluído do cálculo.', 'nao_encontrado')
+    await auditar(request, 'mapa.titulo_reincluido', doc, { tituloId, exclusaoDesfeita: desfeita })
     return reply.status(204).send()
+  })
+
+  // ------------------------------------------------------------ prévia, aprovação e envio (1.7.0)
+
+  const solicitante = (request: { ator: { id: string; nome: string; email: string } | null }) => ({ id: request.ator!.id, nome: request.ator!.nome, email: request.ator!.email })
+  const idPrevia = z.object({ id: z.string().uuid() })
+
+  app.post('/api/v1/mapa-garantias/previas', { ...analista, config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const r = await servicos.mapaGarantias.gerarPrevia(solicitante(request))
+    return reply.status(201).send(r)
+  })
+
+  app.get('/api/v1/mapa-garantias/previas/:id/pdf', leitor, async (request, reply) => {
+    const { id } = idPrevia.parse(request.params)
+    const { nome, conteudo } = await servicos.mapaGarantias.pdfPrevia(id)
+    return reply.header('content-type', 'application/pdf').header('content-disposition', `inline; filename="${nome}"`).header('cache-control', 'no-store').send(conteudo)
+  })
+
+  app.post('/api/v1/mapa-garantias/previas/:id/aprovar', { ...analista, config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const { id } = idPrevia.parse(request.params)
+    const r = await servicos.mapaGarantias.aprovarPrevia(id, solicitante(request))
+    // 202: aprovado; os e-mails saem em segundo plano (andamento na tela).
+    return reply.status(202).send(r)
+  })
+
+  app.post('/api/v1/mapa-garantias/previas/:id/descartar', analista, async (request, reply) => {
+    const { id } = idPrevia.parse(request.params)
+    await servicos.mapaGarantias.descartarPrevia(id, solicitante(request))
+    return reply.status(204).send()
+  })
+
+  app.post('/api/v1/mapa-garantias/previas/:id/reenviar-falhas', { ...analista, config: { rateLimit: { max: 3, timeWindow: '1 minute' } } }, async (request) => {
+    const { id } = idPrevia.parse(request.params)
+    return servicos.mapaGarantias.reenviarFalhas(id, solicitante(request))
   })
 }

@@ -340,6 +340,21 @@ describe('foto do Bitfin', () => {
     expect(d.pontualidade).toMatchObject({ percPontual: 80, percAtraso: 10 })
   })
 
+  it('1.7.0: Cobrança Simples não aparece nas listas de produto nem nas contas; os totais do Bitfin não mudam', () => {
+    const comCs = {
+      ...base,
+      contas: [...base.contas, conta({ clienteId: 600, contaOperacionalId: 7777, produtoId: 5, produto: 'Cobrança Simples', risco: 0 })],
+      produtos: [...base.produtos, { clienteId: 600, produtoId: 5, produto: 'Cobrança Simples', limite: 500000, tranche: 0, risco: 0 }],
+    }
+    const antes = montarFoto(base).detalhes.find((x) => x.bitfinClienteId === 600)!
+    const d = montarFoto(comCs).detalhes.find((x) => x.bitfinClienteId === 600)!
+    expect(d.limite.porProduto.map((p) => p.produto)).not.toContain('Cobrança Simples')
+    expect(d.manifesto.contas.map((c) => c.contaOperacionalId)).not.toContain(7777)
+    expect(d.limite.total).toBe(antes.limite.total)
+    expect(JSON.stringify(montarFoto(comCs).linhas)).not.toContain('Cobrança Simples')
+    expect(JSON.stringify(d)).not.toContain('Cobrança Simples')
+  })
+
   it('restritivos continuam manuais: a foto repete a última quantidade gravada', () => {
     const foto = montarFoto(base, { restritivosAnteriores: new Map([['12766216000141', 7]]) })
     expect(validar(foto.linhas).validas.find((l) => l.cnpj === '12.766.216/0001-41')!.restritivos).toBe(7)

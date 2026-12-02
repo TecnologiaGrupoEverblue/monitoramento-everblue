@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { CriticidadeBadge, StatusBadge } from './Badges'
+import { KpiCard } from './Card'
 import { ErroCarga } from './EstadoCarga'
 import { Modal } from './Modal'
 import { NomeCliente } from './NomeCliente'
@@ -51,5 +52,18 @@ describe('Modal', () => {
     expect(document.activeElement).toBe(dialogo)
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(fechar).toHaveBeenCalledOnce()
+  })
+})
+
+describe('KpiCard — comparação com a semana anterior', () => {
+  it('piora (subiu) em dourado; melhora (caiu) em verde', () => {
+    const { rerender } = render(<KpiCard titulo="Vencido" valor="x" valorAnterior={{ atual: 200, anterior: 100 }} />)
+    expect(screen.getByText(/vs\. semana anterior/).style.color).toBe('var(--cor-piora)')
+    rerender(<KpiCard titulo="Vencido" valor="x" valorAnterior={{ atual: 50, anterior: 100 }} />)
+    expect(screen.getByText(/vs\. semana anterior/).style.color).toBe('var(--sucesso)')
+  })
+  it('sem posição anterior não mostra variação', () => {
+    render(<KpiCard titulo="Vencido" valor="x" />)
+    expect(screen.queryByText(/vs\. semana anterior/)).toBeNull()
   })
 })

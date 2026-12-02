@@ -139,12 +139,14 @@ export const esquemaCopiaMapa = z.object({ email: esquemaEmail }).strict()
 export const esquemaConfigMapaCliente = z
   .object({
     contasGraficas: z.array(z.number().int().positive()).max(50).nullable(),
-    deducoes: z.array(z.object({ valor: z.number().positive('Valor maior que zero.').max(1e12), justificativa: esquemaTextoMapa })).max(50),
+    /** Dedução da cobrança vinculada (1.7.0): sempre subtrai; `null` = sem dedução. */
+    deducaoCobranca: z.object({ valor: z.number().positive('Valor maior que zero.').max(1e12), justificativa: esquemaTextoMapa }).strict().nullable(),
     concentracaoExcedida: esquemaTextoMapa.nullable(),
     sacadoComRestricao: esquemaTextoMapa.nullable(),
   })
   .strict()
-export const esquemaEnvioDiarioMapa = z.object({ ativo: z.boolean() }).strict()
+/** Exclusão de um título do cálculo do mapa (1.7.0): justificativa obrigatória. */
+export const esquemaExclusaoTituloMapa = z.object({ justificativa: esquemaTextoMapa }).strict()
 
 // ------------------------------------------------------------------ arquivos e acesso
 

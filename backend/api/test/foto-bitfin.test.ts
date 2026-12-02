@@ -172,13 +172,16 @@ describe.skipIf(!temBanco)('foto do Bitfin (PostgreSQL real)', () => {
     }
   })
 
-  it('posição do comitê: grava pelo caminho da importação; a última foto da semana substitui até a ata (ADR-023)', async () => {
+  it('posição na DATA DA CÓPIA (ADR-027): grava pelo caminho da importação; outra cópia no mesmo dia atualiza, pareceres ficam; ata trava (ADR-023)', async () => {
     let il = 91.73
     const { banco, deps, tirar } = await preparar(() => ({ ...dadosFotoExemplo, clientes: dadosFotoExemplo.clientes.map((c) => (c.documento.includes('12766216') || c.documento.includes('12.766.216') ? { ...c, indiceLiquidez: il } : c)) }))
     try {
+      // Comitê planejado sem ata no passado (o caso de 02/11/2026): NÃO prende a posição.
+      await banco.pool.query(`INSERT INTO comite (id, data, status) VALUES ('cmt_atrasado', '2026-11-02', 'PLANEJADO')`)
       const f1 = await tirar(true)
       expect(f1.status).toBe('CONCLUIDA')
       expect(f1.posicaoSemanal).toBe('GRAVADA')
+      expect(f1.semanaRef).toBe(dataLocal())
       expect(f1.totais?.snapshots).toBe(3)
       const cda = (await deps.repos.clientes.listar()).find((c) => c.cnpj === '12.766.216/0001-41')!
       expect(cda.status).toBe('MONITORAMENTO')
@@ -199,12 +202,19 @@ describe.skipIf(!temBanco)('foto do Bitfin (PostgreSQL real)', () => {
       expect((await deps.repos.fotos.ultimoDetalheDoCliente(cda.id))!.detalhe.limite.total).toBe(6000000)
 
       const alertasAntes = (await banco.pool.query('SELECT count(*)::int AS n FROM alerta')).rows[0].n
-      // Segunda foto na mesma semana, com o Bitfin já mudado: substitui.
+      await banco.pool.query(
+        `INSERT INTO checklist_analise (id, cliente_id, semana_ref, item, gravidade, parecer, atualizado_em, atualizado_por) VALUES ('chk1', $1, $2, 'RISCO_MENSAL', 'AMARELO', 'Parecer da manhã', now(), 'Analista')`,
+        [cda.id, f1.semanaRef],
+      )
+      // Segunda cópia no MESMO DIA, com o Bitfin já mudado: atualiza a posição do dia.
       il = 95.5
       const f2 = await tirar(true)
       expect(f2.posicaoSemanal).toBe('GRAVADA')
+      expect(f2.semanaRef).toBe(f1.semanaRef)
       expect(f2.fotoAnteriorId).toBe(f1.id)
-      expect(f2.mensagem).toContain('substituída por esta foto')
+      expect(f2.mensagem).toContain('atualizada por esta cópia do mesmo dia')
+      // Os pareceres do dia continuam.
+      expect((await banco.pool.query(`SELECT parecer FROM checklist_analise WHERE cliente_id = $1 AND semana_ref = $2`, [cda.id, f1.semanaRef])).rows).toEqual([{ parecer: 'Parecer da manhã' }])
       expect((await banco.pool.query('SELECT count(*)::int AS n FROM snapshot_semanal')).rows[0].n).toBe(3)
       const novo = (await deps.repos.snapshots.porCliente(cda.id)).find((x) => x.semanaRef === f1.semanaRef)!
       expect(novo.il30).toBe(95.5)

@@ -209,10 +209,10 @@ export default function ModoRevisao({
                 {formatarMoeda(atual?.riscoCliente ?? 0)}
               </p>
               <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
-                <span style={{ color: varSemana !== null && varSemana >= 0 ? 'var(--cor-critico)' : 'var(--cor-normal)' }}>
+                <span style={{ color: varSemana !== null && varSemana >= 0 ? 'var(--cor-piora)' : 'var(--cor-normal)' }}>
                   {varSemana !== null ? `${varSemana >= 0 ? '+' : ''}${varSemana.toFixed(1)}% desde a semana anterior` : 'Sem semana anterior'}
                 </span>
-                <span style={{ color: varMes !== null && varMes >= 0 ? 'var(--cor-critico)' : 'var(--cor-normal)' }}>
+                <span style={{ color: varMes !== null && varMes >= 0 ? 'var(--cor-piora)' : 'var(--cor-normal)' }}>
                   {varMes !== null ? `${varMes >= 0 ? '+' : ''}${varMes.toFixed(1)}% desde o mês anterior` : 'Sem posição do mês anterior'}
                 </span>
               </div>

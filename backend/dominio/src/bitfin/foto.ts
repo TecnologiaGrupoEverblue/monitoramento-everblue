@@ -570,6 +570,9 @@ export function montarFoto(dados: DadosFotoBitfin, opcoes: OpcoesFoto = {}): Res
     const documento = canonizarDocumento(docDigitos)
     const contas = contasPorCliente.get(c.clienteId) ?? []
     const produtos = produtosPorCliente.get(c.clienteId) ?? []
+    // 1.7.0: Cobrança Simples não é apresentada (não compõe o risco). Os totais
+    // do Bitfin (risco, vencido, limite da proposta) continuam como vêm.
+    const semCobrancaSimples = <T extends { produtoId: number }>(xs: T[]) => xs.filter((x) => x.produtoId !== PRODUTO.COBRANCA_SIMPLES)
     const responsaveis = responsaveisPorCliente.get(c.clienteId) ?? []
 
     // Risco e vencido (regra 10: todos os vencidos).
@@ -663,8 +666,8 @@ export function montarFoto(dados: DadosFotoBitfin, opcoes: OpcoesFoto = {}): Res
     const contaPrincipal = [...contas].sort((a, b) => b.risco - a.risco)[0]
     const plataforma = contaPrincipal?.unidade?.trim() || 'Sem plataforma'
     const gerente = responsaveis.find((r) => r.papel === 'GERENTE')?.nome?.trim() || SEM_GERENTE
-    const comRisco = produtos.filter((p) => p.risco > 0).sort((a, b) => b.risco - a.risco)
-    const nomesProdutos = (comRisco.length > 0 ? comRisco.map((p) => p.produto) : [...new Set(contas.map((x) => x.produto))]).join('; ')
+    const comRisco = semCobrancaSimples(produtos).filter((p) => p.risco > 0).sort((a, b) => b.risco - a.risco)
+    const nomesProdutos = (comRisco.length > 0 ? comRisco.map((p) => p.produto) : [...new Set(semCobrancaSimples(contas).map((x) => x.produto))]).join('; ')
     const opsMes = operacoesMes.get(c.clienteId)
     const restritivos = opcoes.restritivosAnteriores?.get(docDigitos) ?? 0
 
@@ -733,7 +736,7 @@ export function montarFoto(dados: DadosFotoBitfin, opcoes: OpcoesFoto = {}): Res
         origem: proposta ? 'PROPOSTA' : somaLimites > 0 ? 'PRODUTOS' : 'SEM_LIMITE',
         propostaId: proposta?.propostaId ?? null,
         validade: dataIso(proposta?.validade),
-        porProduto: produtos.filter((p) => p.limite > 0 || p.risco > 0).map((p) => ({ produto: p.produto, limite: centavos(p.limite), tranche: centavos(p.tranche), risco: centavos(p.risco) })),
+        porProduto: semCobrancaSimples(produtos).filter((p) => p.limite > 0 || p.risco > 0).map((p) => ({ produto: p.produto, limite: centavos(p.limite), tranche: centavos(p.tranche), risco: centavos(p.risco) })),
       },
       tranche: {
         tranche,
@@ -757,7 +760,7 @@ export function montarFoto(dados: DadosFotoBitfin, opcoes: OpcoesFoto = {}): Res
       manifesto: {
         baseRisco: baseManifesto,
         percSemAtuacao,
-        contas: contas.map((x) => ({
+        contas: semCobrancaSimples(contas).map((x) => ({
           contaOperacionalId: x.contaOperacionalId,
           produto: x.produto,
           noManifesto: !PRODUTOS_FORA_DO_MANIFESTO.has(x.produtoId),

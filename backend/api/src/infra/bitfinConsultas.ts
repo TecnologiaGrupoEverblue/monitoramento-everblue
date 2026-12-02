@@ -168,14 +168,16 @@ SELECT v.pesCNPJCPF, v.ano, v.mes, v.emDia, v.esperado, v.pontual, v.de8_15, v.d
  WHERE v.pesCNPJCPF IN (SELECT Doc FROM docs)
    AND (v.ano * 100 + v.mes) >= (YEAR(DATEADD(month, -2, ${HOJE})) * 100 + MONTH(DATEADD(month, -2, ${HOJE})))`,
 
-  // Vencimentário (1.5.1): saldo dos títulos em aberto (Situacao 0) de TODAS
-  // as contas do cliente por dias até o vencimento efetivo — a tela
+  // Vencimentário (1.5.1): saldo dos títulos em aberto (Situacao 0) das
+  // contas do cliente por dias até o vencimento efetivo — a tela
   // "Vencimentário" do Bitfin. A view VADU usada antes não batia com ela.
+  // 1.7.0: SEM a Cobrança Simples (ProdutoId 5): não compõe o risco e somava
+  // títulos "a vencer" que a posição não tem (o total não conferia).
   // As faixas e a conferência contra o risco/vencido da posição ficam no domínio.
   aging: `WITH ${FOTO}
 SELECT co.ClienteId, DATEDIFF(day, ${HOJE}, CAST(t.DataDeVencimentoEfetiva AS date)) AS Dias, SUM(t.SaldoDevedor) AS Saldo
   FROM foto
-  JOIN ContaOperacional co ON co.ClienteId = foto.ClienteId
+  JOIN ContaOperacional co ON co.ClienteId = foto.ClienteId AND co.ProdutoId <> 5
   JOIN Titulo t ON t.ContaOperacionalId = co.ContaOperacionalId AND t.Situacao = 0
  GROUP BY co.ClienteId, DATEDIFF(day, ${HOJE}, CAST(t.DataDeVencimentoEfetiva AS date))`,
 
@@ -272,15 +274,16 @@ SELECT mapa.ClienteId, e.Nome, e.Documento, g.Nome AS Grupo
   LEFT JOIN GrupoEconomico g ON g.GrupoEconomicoId = e.GrupoEconomicoId`,
     contas: `WITH ${MAPA}
 SELECT co.ClienteId, co.ContaOperacionalId, co.ContaCorrenteId, p.ProdutoId, p.Descricao AS Produto, ua.Alias AS Unidade,
-       cop.RiscoTotalTotal, cop.ProrrogadosTotal, cop.IndiceDeLiquidez
+       cop.RiscoTotalTotal, cop.RiscoVencidoTotal, cop.ProrrogadosTotal, cop.IndiceDeLiquidez
   FROM mapa
   JOIN ContaOperacional co ON co.ClienteId = mapa.ClienteId
   JOIN Produto p ON p.ProdutoId = co.ProdutoId
   JOIN UnidadeAdministrativa ua ON ua.UnidadeAdministrativaId = co.UnidadeAdministrativaId
   JOIN ContaOperacionalPosicao cop ON cop.PosicaoId = co.PosicaoId`,
     // Títulos em aberto (situação 0) da Cobrança Vinculada: base do efeito vagão e das deduções.
+    // TituloId (1.7.0): chave da exclusão do título do cálculo.
     titulos: `WITH ${MAPA}
-SELECT co.ClienteId, t.ContaOperacionalId, t.SacadoId, t.SaldoDevedor, t.DataDeVencimentoEfetiva, t.DataDeVencimento, t.Status,
+SELECT t.TituloId, co.ClienteId, t.ContaOperacionalId, t.SacadoId, t.SaldoDevedor, t.DataDeVencimentoEfetiva, t.DataDeVencimento, t.Status,
        (SELECT MIN(oi.DataDeVencimentoOriginal) FROM OperacaoItem oi WHERE oi.TituloId = t.TituloId) AS DataDeVencimentoOriginal
   FROM mapa
   JOIN ContaOperacional co ON co.ClienteId = mapa.ClienteId AND co.ProdutoId = 7

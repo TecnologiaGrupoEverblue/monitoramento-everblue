@@ -228,7 +228,7 @@ export default function ImportacaoSemanal() {
                   <CardResumo
                     titulo="Variação de risco"
                     valor={`${preview.totais.deltaRiscoTotal >= 0 ? '+' : '−'} ${formatarMoeda(Math.abs(preview.totais.deltaRiscoTotal))}`}
-                    cor={preview.totais.deltaRiscoTotal >= 0 ? 'var(--cor-critico)' : 'var(--cor-normal)'}
+                    cor={preview.totais.deltaRiscoTotal >= 0 ? 'var(--cor-piora)' : 'var(--cor-normal)'}
                   />
                   <CardResumo titulo="Com aumento de vencido" valor={String(preview.totais.clientesComAumentoDeVencido)} cor={preview.totais.clientesComAumentoDeVencido > 0 ? 'var(--cor-atencao)' : undefined} />
                   <CardResumo titulo="Novos alertas" valor={String(preview.totais.totalNovosAlertas)} cor={preview.totais.totalNovosAlertas > 0 ? 'var(--cor-critico)' : undefined} />
@@ -317,10 +317,10 @@ export default function ImportacaoSemanal() {
                             </div>
                           </td>
                           <td className="numeros-tabulares px-2 py-1.5 text-right">{formatarMoeda(item.riscoNovo)}</td>
-                          <td className="numeros-tabulares px-2 py-1.5 text-right" style={{ color: item.deltaRisco === null ? undefined : item.deltaRisco >= 0 ? 'var(--cor-critico)' : 'var(--cor-normal)' }}>
+                          <td className="numeros-tabulares px-2 py-1.5 text-right" style={{ color: item.deltaRisco === null ? undefined : item.deltaRisco >= 0 ? 'var(--cor-piora)' : 'var(--cor-normal)' }}>
                             {item.deltaRisco === null ? '—' : `${item.deltaRisco >= 0 ? '+' : '−'} ${formatarMoeda(Math.abs(item.deltaRisco))}`}
                           </td>
-                          <td className="numeros-tabulares px-2 py-1.5 text-right" style={{ color: item.aumentoVencido ? 'var(--cor-critico)' : undefined }}>
+                          <td className="numeros-tabulares px-2 py-1.5 text-right" style={{ color: item.aumentoVencido ? 'var(--cor-piora)' : undefined }}>
                             {formatarPercentual(item.percVencidoNovo)}
                           </td>
                           <td className="numeros-tabulares px-2 py-1.5 text-right">{item.alertasGerados.length}</td>

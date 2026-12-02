@@ -4,10 +4,12 @@
  *
  * Trata centralmente sessão e autorização:
  * - 401 com `X-Reautenticar`: o crachá venceu — ida e volta silenciosa ao Entra.
- * - 401 sem sessão: volta para a tela de login, lembrando onde a pessoa estava.
+ * - 401 sem sessão: confere no servidor e, se caiu mesmo, vai ao login com o
+ *   aviso "Sua sessão expirou" (módulo único `src/sessao/sessao.ts`).
  * - 403 `sem_acesso`: a Intranet retirou o acesso — tela de login explica.
  */
 import type { ProblemaApi } from '@monitoramento/dominio'
+import { tratarRespostaSemSessao } from '../sessao/sessao'
 
 export class ErroApi extends Error {
   readonly status: number
@@ -96,8 +98,11 @@ export async function requisitar<T>(metodo: 'GET' | 'POST' | 'PUT' | 'PATCH' | '
   if (resposta.status === 401) {
     const reautenticar = resposta.headers.get('x-reautenticar')
     if (reautenticar) return redirecionar(reautenticar)
-    const motivo = codigo === 'renovacao' ? '&erro=renovacao' : ''
-    return redirecionar(`/login?destino=${encodeURIComponent(caminhoAtual())}${motivo}`)
+    // Conferir antes de derrubar: um 401 isolado com a sessão de pé vira erro comum.
+    if ((await tratarRespostaSemSessao()) !== 'ATIVA') return new Promise<never>(() => {})
+    const erro = new ErroApi(401, problema.detail ?? 'Não foi possível concluir a operação.', codigo)
+    window.dispatchEvent(new CustomEvent(EVENTO_ERRO, { detail: erro }))
+    throw erro
   }
   if (resposta.status === 403 && codigo === 'sem_acesso') return redirecionar('/acesso-negado?motivo=sem_acesso')
 
@@ -141,7 +146,13 @@ export function enviarComProgresso<T>(caminho: string, formulario: FormData, aoP
       const problema = (dados ?? {}) as Partial<ProblemaApi>
       if (xhr.status === 401) {
         const reautenticar = xhr.getResponseHeader('x-reautenticar')
-        void redirecionar(reautenticar ?? `/login?destino=${encodeURIComponent(caminhoAtual())}`)
+        if (reautenticar) {
+          void redirecionar(reautenticar)
+          return
+        }
+        void tratarRespostaSemSessao().then((estado) => {
+          if (estado === 'ATIVA') rejeitar(new ErroApi(401, problema.detail ?? 'Não foi possível concluir o envio.', problema.codigo ?? 'erro'))
+        })
         return
       }
       if (xhr.status === 403 && problema.codigo === 'sem_acesso') {

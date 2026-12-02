@@ -4,7 +4,7 @@
  * 176.331,00 e transação desconhecida fora do vagão 16.799,58 = planilha).
  */
 import { describe, expect, it } from 'vitest'
-import { CONFIG_MAPA_PADRAO, calcularMapaCliente, montarDestinatarios, type DadosMapaBitfin, type MapaTituloBitfin } from '../src'
+import { CONFIG_MAPA_PADRAO, calcularMapaCliente, montarDestinatarios, titulosDoCliente, type ConfigMapaCliente, type DadosMapaBitfin, type MapaTituloBitfin } from '../src'
 
 const t = (sacadoId: number, saldo: number, vencimento: string, status: number | null = 6, vencimentoOriginal: string | null = vencimento, vencimentoAtual: string | null = vencimento): MapaTituloBitfin => ({ clienteId: 1, contaOperacionalId: 70, sacadoId, saldo, vencimento, vencimentoAtual, vencimentoOriginal, status })
 
@@ -44,6 +44,14 @@ const dados: DadosMapaBitfin = {
     { clienteId: 1, papel: 'SUPERINTENDENTE', membroId: 4, nome: 'Inativo', email: 'inativo@grupoeverblue.com.br', ativo: false },
   ],
 }
+
+// TituloId sequencial (101, 102, …) na ordem acima.
+dados.titulos.forEach((x, i) => (x.tituloId = 101 + i))
+
+const excluir = (...ids: number[]): ConfigMapaCliente => ({
+  ...CONFIG_MAPA_PADRAO,
+  titulosExcluidos: ids.map((tituloId) => ({ tituloId, justificativa: 'Título em disputa', responsavel: 'Juliano', em: '2026-10-29T12:00:00Z' })),
+})
 
 describe('Mapa de Garantias', () => {
   const l = calcularMapaCliente(dados, 1, CONFIG_MAPA_PADRAO, '2026-10-29')!
@@ -90,15 +98,75 @@ describe('Mapa de Garantias', () => {
     expect(l.garantiaTotal).toBeLessThan(1000000)
   })
 
-  it('dedução manual com justificativa reduz as válidas; divergência fica visível', () => {
-    const m = calcularMapaCliente(dados, 1, { ...CONFIG_MAPA_PADRAO, deducoes: [{ valor: 9533.3, justificativa: 'Títulos regularizados', responsavel: 'Juliano', data: '2026-10-29' }] }, '2026-10-29')!
-    expect(m.deducoesManuais).toBe(9533.3)
-    expect(m.garantiasValidas).toBe(Math.round((l.garantiasValidas - 9533.3) * 100) / 100)
+  it('dedução da cobrança vinculada: sempre subtrai e as demais colunas partem do novo valor', () => {
+    const deducaoCobranca = { valor: 30000, justificativa: 'Títulos em negociação de recompra', responsavel: 'Juliano', data: '2026-10-29' }
+    const m = calcularMapaCliente(dados, 1, { ...CONFIG_MAPA_PADRAO, deducaoCobranca }, '2026-10-29')!
+    expect(m.cobrancaVinculadaBitfin).toBe(1010000)
+    expect(m.cobrancaVinculada).toBe(980000)
+    expect(m.deducaoCobranca).toEqual(deducaoCobranca)
+    expect(m.garantiasValidas).toBe(Math.round((l.garantiasValidas - 30000) * 100) / 100)
+    expect(m.garantiaTotal).toBe(Math.round((l.garantiaTotal - 30000) * 100) / 100)
+    expect(m.sobraFalta).toBe(Math.round((l.sobraFalta! - 30000) * 100) / 100)
+    expect(m.divergencias).toEqual([])
+    // Dedução maior que a cobrança vinculada: conta como informada, mas fica a conferir.
+    const demais = calcularMapaCliente(dados, 1, { ...CONFIG_MAPA_PADRAO, deducaoCobranca: { ...deducaoCobranca, valor: 2000000 } }, '2026-10-29')!
+    expect(demais.divergencias.some((d) => d.includes('Dedução informada'))).toBe(true)
+  })
+
+  it('divergência fica visível; sem % de exigência não há exigibilidade', () => {
     const div = calcularMapaCliente({ ...dados, contas: dados.contas.map((c) => (c.produtoId === 7 ? { ...c, risco: 1 } : c)) }, 1, CONFIG_MAPA_PADRAO, '2026-10-29')!
     expect(div.divergencias[0]).toContain('Títulos em aberto da Cobrança Vinculada')
     const semExig = calcularMapaCliente({ ...dados, garantias: [] }, 1, CONFIG_MAPA_PADRAO, '2026-10-29')!
     expect(semExig.exigibilidade).toBeNull()
     expect(semExig.sobraFalta).toBeNull()
+  })
+
+  it('título excluído sai de TUDO: cobrança vinculada, vagão, manifesto e prorrogados', () => {
+    // 101 = único vencido do sacado 1: sem ele o sacado sai do vagão e o
+    // desconhecido de 40.000 (102) passa a ser deduzido no manifesto.
+    const semVencido = calcularMapaCliente(dados, 1, excluir(101), '2026-10-29')!
+    expect(semVencido.cobrancaVinculadaBitfin).toBe(1010000)
+    expect(semVencido.titulosExcluidos).toEqual({ quantidade: 1, valor: 50000 })
+    expect(semVencido.cobrancaVinculada).toBe(960000)
+    expect(semVencido.efeitoVagao).toBe(0)
+    expect(semVencido.manifesto.find((m) => m.status === 4)!.valor).toBe(56799.58)
+    expect(semVencido.garantiasValidas).toBe(Math.round((960000 - 0 - (6645.41 + 31730.34 + 56799.58) - 30000) * 100) / 100)
+    // Excluir um título do manifesto e o prorrogado: saem da coluna deles e da cobrança vinculada.
+    const m = calcularMapaCliente(dados, 1, excluir(103, 106), '2026-10-29')!
+    expect(m.cobrancaVinculada).toBe(1010000 - 16799.58 - 30000)
+    expect(m.manifesto.find((x) => x.status === 4)!.valor).toBe(0)
+    expect(m.prorrogados).toBe(0)
+    expect(m.garantiasValidas).toBe(l.garantiasValidas) // eram deduções: as válidas não mudam
+    // A conferência com a posição do Bitfin continua sobre TODOS os títulos.
+    expect(m.divergencias).toEqual([])
+  })
+
+  it('exclusão de título de outro cliente ou de foto antiga (sem TituloId) não tem efeito', () => {
+    expect(calcularMapaCliente(dados, 1, excluir(999), '2026-10-29')!.cobrancaVinculada).toBe(1010000)
+    const antiga = { ...dados, titulos: dados.titulos.map(({ tituloId: _, ...x }) => x) }
+    expect(calcularMapaCliente(antiga, 1, excluir(101), '2026-10-29')!.titulosExcluidos).toEqual({ quantidade: 0, valor: 0 })
+  })
+
+  it('linha do PDF: gerente, assistente, tipo de garantia e vencido da Nota Comercial', () => {
+    expect(l.gerente).toBe('Gerente G')
+    expect(l.assistente).toBe('Assistente A')
+    expect(l.tipoGarantia).toBe('80% C. vinculada + Estoque')
+    expect(l.vencidoNotaComercial).toBeNull() // foto anterior à 1.7.0: sem o vencido da conta
+    const comVencido = { ...dados, contas: dados.contas.map((c) => ({ ...c, vencido: c.produtoId === 18 ? 12450.33 : 0 })) }
+    expect(calcularMapaCliente(comVencido, 1, CONFIG_MAPA_PADRAO, '2026-10-29')!.vencidoNotaComercial).toBe(12450.33)
+  })
+
+  it('lista de títulos do painel: situação no cálculo e exclusão', () => {
+    const lista = titulosDoCliente(dados, 1, excluir(104), '2026-10-29')
+    expect(lista).toHaveLength(8)
+    const porId = new Map(lista.map((x) => [x.tituloId, x]))
+    expect(porId.get(101)!.situacao).toBe('VAGAO')
+    expect(porId.get(102)!.situacao).toBe('VAGAO') // desconhecido, mas o sacado está no vagão
+    expect(porId.get(103)).toMatchObject({ situacao: 'MANIFESTO', manifesto: 'Transação desconhecida', excluido: null })
+    expect(porId.get(104)!.excluido).toMatchObject({ justificativa: 'Título em disputa', responsavel: 'Juliano' })
+    expect(porId.get(106)!.situacao).toBe('PRORROGADO')
+    expect(porId.get(107)!.situacao).toBe('EM_DIA')
+    expect(lista[0].vencimento <= lista[lista.length - 1].vencimento).toBe(true)
   })
 
   it('destinatários: cada responsável recebe só os seus; cópias recebem tudo; inativo não recebe', () => {

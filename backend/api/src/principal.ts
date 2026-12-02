@@ -24,6 +24,7 @@ async function encerrar(sinal: string) {
   try {
     deps.monitorIntranet.parar()
     deps.agendadorFoto.parar()
+    deps.filaMapa.parar()
     await app.close() // para de aceitar e conclui as requisições em curso
     await deps.gatewayBitfin?.drenar(10_000)
     if ('encerrar' in deps.leitorBitfin) await (deps.leitorBitfin as { encerrar: () => Promise<void> }).encerrar()
@@ -39,3 +40,4 @@ process.on('SIGINT', () => void encerrar('SIGINT'))
 await app.listen({ host: '0.0.0.0', port: cfg.porta })
 deps.monitorIntranet.iniciar(cfg.diretorio.monitorMs)
 deps.agendadorFoto.iniciar()
+deps.filaMapa.iniciar()

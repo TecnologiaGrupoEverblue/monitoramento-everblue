@@ -4,6 +4,7 @@ import {
   esquemaAgendamentoFotoCorpo,
   esquemaAndamentoPlano,
   esquemaConfigMapaCliente,
+  esquemaExclusaoTituloMapa,
   esquemaCpfCnpj,
   esquemaDecisaoComite,
   esquemaEmail,
@@ -73,9 +74,15 @@ describe('esquemas compartilhados', () => {
     expect(esquemaRestritivos.safeParse({ linhas: [{ tipo: 'PEFIN', quantidade: 1.5, valor: 10 }] }).success).toBe(false)
     expect(esquemaRestritivos.safeParse({ linhas: [{ tipo: 'PEFIN', quantidade: 2, valor: -1 }] }).success).toBe(false)
     expect(esquemaRestritivos.safeParse({ linhas: [{ tipo: 'PEFIN', quantidade: 2, valor: 10 }] }).success).toBe(true)
-    const config = { contasGraficas: null, deducoes: [{ valor: 10, justificativa: 'ok' }], concentracaoExcedida: null, sacadoComRestricao: null }
+    const config = { contasGraficas: null, deducaoCobranca: { valor: 10, justificativa: 'ok' }, concentracaoExcedida: null, sacadoComRestricao: null }
     expect(esquemaConfigMapaCliente.safeParse(config).success).toBe(false)
-    expect(esquemaConfigMapaCliente.safeParse({ ...config, deducoes: [{ valor: 10, justificativa: 'Título em disputa' }] }).success).toBe(true)
+    expect(esquemaConfigMapaCliente.safeParse({ ...config, deducaoCobranca: { valor: -10, justificativa: 'Título em disputa' } }).success).toBe(false)
+    expect(esquemaConfigMapaCliente.safeParse({ ...config, deducaoCobranca: { valor: 10, justificativa: 'Título em disputa' } }).success).toBe(true)
+    expect(esquemaConfigMapaCliente.safeParse({ ...config, deducaoCobranca: null }).success).toBe(true)
+    // O campo antigo não é mais aceito (substituído pela dedução da cobrança vinculada).
+    expect(esquemaConfigMapaCliente.safeParse({ ...config, deducaoCobranca: null, deducoes: [] }).success).toBe(false)
+    expect(esquemaExclusaoTituloMapa.safeParse({ justificativa: 'ok' }).success).toBe(false)
+    expect(esquemaExclusaoTituloMapa.safeParse({ justificativa: 'Sacado em recuperação judicial' }).success).toBe(true)
   })
 
   it('etiquetas do arquivo: uma por linha, chave=valor, no máximo 30', () => {

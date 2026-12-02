@@ -111,6 +111,9 @@
   --cor-atencao-fundo: color-mix(in srgb, var(--alerta) 10%, transparent);
   --cor-critico: var(--erro);
   --cor-critico-fundo: color-mix(in srgb, var(--erro) 10%, transparent);
+  /* Piora frente ao período anterior (números e textos de comparação): dourado,
+     por decisão da diretoria (15/11/2026). Erro, alerta e contornos seguem as cores de situação. */
+  --cor-piora: var(--ouro);
   /* Saída de Risco nos gráficos: entre alerta e erro, a partir dos tokens. */
   --cor-saida: color-mix(in srgb, var(--alerta) 50%, var(--erro));
   --cor-saida-fundo: color-mix(in srgb, var(--cor-saida) 10%, transparent);

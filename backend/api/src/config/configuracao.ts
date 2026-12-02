@@ -46,6 +46,8 @@ const esquema = z.object({
 
   SESSAO_SEGREDO: z.string().min(32, 'SESSAO_SEGREDO precisa ter ao menos 32 caracteres (openssl rand -hex 32)'),
   SESSAO_HORAS: inteiro(8, 1, 24),
+  // Minutos sem uso até a sessão cair (igual à Intranet: 60).
+  SESSAO_INATIVIDADE_MINUTOS: inteiro(60, 5, 480),
   COOKIE_SEGURO: booleano,
   /** Semente da chave do cofre (AES-GCM). Mantida para compatibilidade: desde
    * a 1.0.2 nenhum token delegado é guardado. */
@@ -165,6 +167,7 @@ export interface Configuracao {
   databasePoolMax: number
   sessaoSegredo: string
   sessaoHoras: number
+  sessaoInatividadeMinutos: number
   cookieSeguro: boolean
   cofreChave: string
   entra: {
@@ -303,6 +306,7 @@ export function carregarConfiguracao(ambiente: NodeJS.ProcessEnv = process.env):
     databasePoolMax: e.DATABASE_POOL_MAX,
     sessaoSegredo: e.SESSAO_SEGREDO,
     sessaoHoras: e.SESSAO_HORAS,
+    sessaoInatividadeMinutos: e.SESSAO_INATIVIDADE_MINUTOS,
     cookieSeguro: e.COOKIE_SEGURO,
     cofreChave: e.COFRE_CHAVE,
     entra: {

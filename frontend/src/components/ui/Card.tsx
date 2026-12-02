@@ -29,7 +29,7 @@ function Caixa({ onClick, className, children }: { onClick?: () => void; classNa
     <div className={className}>{children}</div>
   )
 }
-const variacaoPior = (positivo: boolean) => (positivo ? 'var(--erro)' : 'var(--sucesso)')
+const variacaoPior = (positivo: boolean) => (positivo ? 'var(--cor-piora)' : 'var(--sucesso)')
 
 /** Número-herói — UM por tela (o indicador mais importante), contando até o valor. */
 export function NumeroHero({

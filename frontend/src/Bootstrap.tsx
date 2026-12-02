@@ -11,6 +11,8 @@ import LoginEmergencia from './pages/LoginEmergencia'
 import Login from './pages/Login'
 import AcessoNegado from './pages/AcessoNegado'
 import { Carregando, ErroCarga } from './components/ui/EstadoCarga'
+import { GuardaSessao } from './sessao/GuardaSessao'
+import { irParaLogin } from './sessao/sessao'
 
 const ROTAS_PUBLICAS = ['/login', '/entrar/emergencia', '/acesso-negado']
 
@@ -22,9 +24,9 @@ function AreaAutenticada() {
 
   useEffect(() => {
     if (!semSessao || !(sessao.error instanceof ErroApi)) return
-    const destino = `${window.location.pathname}${window.location.search}`
-    const motivo = sessao.error.codigo === 'sem_acesso' ? '&erro=sem_acesso' : ''
-    window.location.replace(`/login?destino=${encodeURIComponent(destino)}${motivo}`)
+    // Sessão que existia e caiu (inatividade): login com o aviso. Sem sessão
+    // nenhuma (primeira visita): login sem aviso.
+    void irParaLogin(sessao.error.codigo)
   }, [semSessao, sessao.error])
 
   if (erro) {
@@ -57,6 +59,7 @@ function AreaAutenticada() {
 
   return (
     <SessaoProvider usuario={usuario}>
+      <GuardaSessao />
       <FiltrosProvider>
         <DrillDownProvider>
           <App />

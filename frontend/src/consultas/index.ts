@@ -122,6 +122,7 @@ export const consultas = {
 
   telaMapa: () => queryOptions({ queryKey: ['mapa', 'tela'], queryFn: mapaGarantiasRepository.tela }),
   enviosMapa: () => queryOptions({ queryKey: ['mapa', 'envios'], queryFn: mapaGarantiasRepository.envios }),
+  titulosMapa: (documento: string) => queryOptions({ queryKey: ['mapa', 'titulos', documento], queryFn: () => mapaGarantiasRepository.titulos(documento) }),
 
   arquivos: (f: FiltroArquivos) => queryOptions({ queryKey: ['arquivos', 'lista', JSON.stringify(f)], queryFn: () => arquivoRepository.listar(f) }),
   arquivo: (id: string) => queryOptions({ queryKey: ['arquivos', 'id', id], queryFn: () => arquivoRepository.obter(id) }),

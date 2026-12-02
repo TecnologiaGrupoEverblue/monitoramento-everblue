@@ -55,6 +55,8 @@ export interface SituacaoFoto {
   ultimaConcluida: ExecucaoFoto | null
   agendamento: AgendamentoFoto
   proximoComite: string | null
+  /** Data (local) em que uma cópia gravada agora entra como posição da carteira (ADR-027). */
+  dataPosicao: string
 }
 
 export interface ComparacaoClienteFoto {
@@ -121,6 +123,26 @@ export interface EnvioMapa {
   em: string
 }
 
+export type StatusPreviaMapa = 'AGUARDANDO' | 'APROVADA' | 'DESCARTADA' | 'SUBSTITUIDA'
+
+/** Prévia do envio do mapa (1.7.0): gerada, conferida, aprovada e enviada em
+ * segundo plano. O que é enviado é exatamente o que foi conferido. */
+export interface PreviaMapa {
+  id: string
+  fotoId: string
+  status: StatusPreviaMapa
+  geradaPorNome: string | null
+  geradaEm: string
+  decididaPorNome: string | null
+  decididaEm: string | null
+  motivo: string | null
+  loteId: string | null
+  clientes: number
+  destinatarios: number
+  /** Andamento do envio (só depois de aprovada). */
+  fila: { total: number; pendentes: number; enviados: number; falhas: number; naoEnviados: number } | null
+}
+
 export interface MapaCalculado {
   fotoId: string
   tiradaEm: string
@@ -138,5 +160,6 @@ export interface TelaMapaGarantias {
   copias: CopiaMapa[]
   configs: Record<string, ConfigMapaCliente>
   envioLigado: boolean
-  envioDiarioAtivo: boolean
+  /** Última prévia (aguardando, aprovada, descartada ou substituída). */
+  previa: PreviaMapa | null
 }

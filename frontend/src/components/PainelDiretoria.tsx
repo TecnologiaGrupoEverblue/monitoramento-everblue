@@ -35,7 +35,7 @@ export default function PainelDiretoria({ painel }: { painel: PainelSemanal }) {
         {INDICADORES.map((ind) => {
           const v = ind.valor(atual)
           const delta = anterior ? v - ind.valor(anterior) : null
-          const cor = delta === null || Math.abs(delta) < 1e-9 ? 'var(--cor-texto-secundario)' : delta > 0 ? 'var(--cor-critico)' : 'var(--cor-normal)'
+          const cor = delta === null || Math.abs(delta) < 1e-9 ? 'var(--cor-texto-secundario)' : delta > 0 ? 'var(--cor-piora)' : 'var(--cor-normal)'
           return (
             <div key={ind.titulo} className="border px-3 py-2.5" style={{ borderColor: 'var(--cor-borda)' }}>
               <p className="text-[12px]" style={{ color: 'var(--cor-texto-secundario)' }}>

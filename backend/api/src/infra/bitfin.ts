@@ -246,10 +246,12 @@ export function mapearMapa(r: Record<string, Linha[]>, lidoEm: string): DadosMap
       produto: texto(x.Produto),
       unidade: texto(x.Unidade),
       risco: num(x.RiscoTotalTotal),
+      vencido: numOuNulo(x.RiscoVencidoTotal),
       prorrogados: num(x.ProrrogadosTotal),
       indiceLiquidez: numOuNulo(x.IndiceDeLiquidez),
     })),
     titulos: (r.titulos ?? []).map((x) => ({
+      tituloId: numOuNulo(x.TituloId),
       clienteId: num(x.ClienteId),
       contaOperacionalId: num(x.ContaOperacionalId),
       sacadoId: num(x.SacadoId),

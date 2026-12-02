@@ -41,7 +41,7 @@ function StatComparativo({
       <p className="text-[11px]" style={{ color: 'var(--cor-texto-secundario)' }}>
         Período anterior: {fmt(referencia)}
         {variacaoPerc !== null && (
-          <span className="ml-1 font-semibold" style={{ color: caiu ? 'var(--cor-critico)' : 'var(--cor-normal)' }}>
+          <span className="ml-1 font-semibold" style={{ color: caiu ? 'var(--cor-piora)' : 'var(--cor-normal)' }}>
             {caiu ? '▼' : '▲'} {Math.abs(variacaoPerc).toFixed(0)}%
           </span>
         )}

@@ -16,7 +16,22 @@ import { ErroHttp } from './erros'
 declare module 'fastify' {
   interface FastifyRequest {
     ator: Usuario | null
+    /** Havia sessão, mas caiu por inatividade (o cookie é apagado). */
+    sessaoExpirada: boolean
   }
+}
+
+/** Cabeçalho da conferência da tela (verificação periódica e ao voltar para a
+ * aba): confere a sessão sem contar como uso. */
+export const CABECALHO_VERIFICACAO = 'x-sessao-verificacao'
+/** Reemite o cookie no máximo uma vez por minuto. */
+const RENOVAR_USO_APOS_S = 60
+
+/** O que conta como uso: chamada da própria pessoa à API (não as verificações
+ * automáticas nem a saúde dos serviços). */
+function contaComoUso(request: FastifyRequest): boolean {
+  const caminho = request.url.split('?')[0]
+  return caminho.startsWith('/api/v1/') && request.headers[CABECALHO_VERIFICACAO] === undefined
 }
 
 export function ipDaRequisicao(request: FastifyRequest): string | null {
@@ -25,18 +40,33 @@ export function ipDaRequisicao(request: FastifyRequest): string | null {
 
 export function registrarSessao(app: FastifyInstance, deps: Dependencias): void {
   app.decorateRequest('ator', null)
-  app.addHook('onRequest', async (request) => {
-    const usuarioId = await deps.sessao.ler(request.cookies[COOKIE_SESSAO])
-    if (!usuarioId) return
-    const usuario = await deps.repos.usuarios.porId(usuarioId)
+  app.decorateRequest('sessaoExpirada', false)
+  const cookieBase = { httpOnly: true, secure: deps.cfg.cookieSeguro, sameSite: 'lax' as const, path: '/' }
+  app.addHook('onRequest', async (request, reply) => {
+    const sessao = await deps.sessao.lerSessao(request.cookies[COOKIE_SESSAO])
+    if (!sessao) return
+    const agoraS = Math.floor(Date.now() / 1000)
+    if (agoraS - sessao.uso > deps.cfg.sessaoInatividadeMinutos * 60) {
+      // Sem uso além do limite: a sessão acabou (cookie apagado, sem laço no login).
+      request.sessaoExpirada = true
+      reply.clearCookie(COOKIE_SESSAO, { path: '/' })
+      return
+    }
+    const usuario = await deps.repos.usuarios.porId(sessao.usuarioId)
     request.ator = usuario && usuario.ativo ? usuario : null
+    if (request.ator && contaComoUso(request) && agoraS - sessao.uso >= RENOVAR_USO_APOS_S) {
+      reply.setCookie(COOKIE_SESSAO, await deps.sessao.renovarUso(sessao, agoraS), { ...cookieBase, maxAge: Math.max(sessao.exp - agoraS, 1) })
+    }
   })
 }
 
 export function exigir(deps: Dependencias, minimo: PerfilAcesso): preHandlerAsyncHookHandler {
   return async function (this: FastifyInstance, request: FastifyRequest, _reply: FastifyReply) {
     const ator = request.ator
-    if (!ator) throw new ErroHttp(401, 'Sessão não autenticada.', 'nao_autenticado')
+    if (!ator) {
+      if (request.sessaoExpirada) throw new ErroHttp(401, 'Sua sessão expirou. Entre novamente para continuar.', 'sessao_expirada')
+      throw new ErroHttp(401, 'Sessão não autenticada.', 'nao_autenticado')
+    }
     const destino = typeof request.headers['x-destino'] === 'string' && request.headers['x-destino'].startsWith('/') ? request.headers['x-destino'] : '/'
     await deps.autorizacao.conferir(ator.id, { email: ator.email, ip: ipDaRequisicao(request), destino })
     if (NIVEL_PERFIL[ator.perfil] < NIVEL_PERFIL[minimo]) {

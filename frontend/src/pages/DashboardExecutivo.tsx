@@ -65,6 +65,9 @@ export default function DashboardExecutivo() {
   }
 
   const { atual, anterior } = kpis
+  // Sem posição anterior não há comparação: nada de "+ valor inteiro (+0,0%)".
+  const comparar = kpis.semanaAnterior !== null
+  const ant = (a: number, b: number) => (comparar ? { atual: a, anterior: b } : undefined)
 
   return (
     <div className="flex flex-col gap-6">
@@ -73,7 +76,7 @@ export default function DashboardExecutivo() {
           Dashboard Executivo
         </h1>
         <p className="text-sm" style={{ color: 'var(--cor-texto-secundario)' }}>
-          Posição em {formatarData(kpis.semanaRef)} · comparado a {formatarData(kpis.semanaAnterior)}
+          Posição em {formatarData(kpis.semanaRef)} · {comparar ? `comparado a ${formatarData(kpis.semanaAnterior)}` : 'sem posição anterior para comparar'}
           {kpis.semanaMesAnterior && ` e a ${formatarData(kpis.semanaMesAnterior)} (mês anterior)`}
         </p>
       </div>
@@ -82,33 +85,33 @@ export default function DashboardExecutivo() {
         <NumeroHero
           titulo="Risco total EverBlue"
           valor={atual.risco} formatar={formatarMoeda}
-          variacao={formatarVariacao(atual.risco, anterior.risco)}
-          contexto="vs. semana anterior"
+          variacao={comparar ? formatarVariacao(atual.risco, anterior.risco) : undefined}
+          contexto={comparar ? "vs. semana anterior" : "sem semana anterior"}
           onClick={() => abrir('Risco total EverBlue', porStatus.flatMap((s) => s.clienteIds))}
         />
       </div>
       <div>
         <GradeEquilibrada larguraMinima={190} espaco={12}>
-          <KpiCard titulo="Vencido oficial" valor={atual.vencido} formatar={formatarMoeda} valorAnterior={{ atual: atual.vencido, anterior: anterior.vencido }} destaque="critico" />
+          <KpiCard titulo="Vencido oficial" valor={atual.vencido} formatar={formatarMoeda} valorAnterior={ant(atual.vencido, anterior.vencido)} destaque="critico" />
           <KpiCard titulo="% Vencido" valor={atual.percVencido} formatar={formatarPercentual} formatoVariacao="percentual" destaque="critico" />
           <KpiCard titulo="Clientes/unidades expostas" valor={atual.qtdClientes} formatar={formatarInteiro} formatoVariacao="numero" />
           <KpiCard
             titulo="Risco em Monitoramento"
             valor={atual.riscoMonitoramento} formatar={formatarMoeda}
-            valorAnterior={{ atual: atual.riscoMonitoramento, anterior: anterior.riscoMonitoramento }}
+            valorAnterior={ant(atual.riscoMonitoramento, anterior.riscoMonitoramento)}
             destaque="atencao"
             onClick={() => abrir('Risco em Monitoramento', porStatus.find((s) => s.chave === 'MONITORAMENTO')?.clienteIds ?? [])}
           />
           <KpiCard
             titulo="Risco em Saída de Risco"
             valor={atual.riscoSaidaDeRisco} formatar={formatarMoeda}
-            valorAnterior={{ atual: atual.riscoSaidaDeRisco, anterior: anterior.riscoSaidaDeRisco }}
+            valorAnterior={ant(atual.riscoSaidaDeRisco, anterior.riscoSaidaDeRisco)}
             onClick={() => abrir('Risco em Saída de Risco', porStatus.find((s) => s.chave === 'SAIDA_DE_RISCO')?.clienteIds ?? [])}
           />
           <KpiCard
             titulo="Risco no Jurídico"
             valor={atual.riscoJuridico} formatar={formatarMoeda}
-            valorAnterior={{ atual: atual.riscoJuridico, anterior: anterior.riscoJuridico }}
+            valorAnterior={ant(atual.riscoJuridico, anterior.riscoJuridico)}
             destaque="critico"
             onClick={() => abrir('Risco no Jurídico', porStatus.find((s) => s.chave === 'JURIDICO')?.clienteIds ?? [])}
           />
@@ -126,8 +129,8 @@ export default function DashboardExecutivo() {
             destaque="atencao"
             onClick={() => abrir('Clientes em atenção', porCriticidade.find((c) => c.criticidade === 'ATENCAO')?.clienteIds ?? [])}
           />
-          <KpiCard titulo="Risco crítico" valor={atual.riscoCritico} formatar={formatarMoeda} valorAnterior={{ atual: atual.riscoCritico, anterior: anterior.riscoCritico }} destaque="critico" />
-          <KpiCard titulo="Risco em atenção" valor={atual.riscoAtencao} formatar={formatarMoeda} valorAnterior={{ atual: atual.riscoAtencao, anterior: anterior.riscoAtencao }} destaque="atencao" />
+          <KpiCard titulo="Risco crítico" valor={atual.riscoCritico} formatar={formatarMoeda} valorAnterior={ant(atual.riscoCritico, anterior.riscoCritico)} destaque="critico" />
+          <KpiCard titulo="Risco em atenção" valor={atual.riscoAtencao} formatar={formatarMoeda} valorAnterior={ant(atual.riscoAtencao, anterior.riscoAtencao)} destaque="atencao" />
           <KpiCard titulo="Limite global" valor={atual.limiteGlobal} formatar={formatarMoeda} formatoVariacao="numero" />
           <KpiCard titulo="Limite consumido" valor={atual.percLimiteConsumido} formatar={formatarPercentual} formatoVariacao="numero" destaque={atual.percLimiteConsumido >= 90 ? 'critico' : 'normal'} />
           <KpiCard titulo="Tranche consumida" valor={atual.percTrancheConsumida} formatar={formatarPercentual} formatoVariacao="numero" destaque={atual.percTrancheConsumida >= 90 ? 'critico' : 'normal'} />
@@ -135,7 +138,7 @@ export default function DashboardExecutivo() {
             <KpiCard
               titulo={`Carteira apartada (${atual.qtdApartados}) — fora dos totais`}
               valor={atual.riscoApartado} formatar={formatarMoeda}
-              valorAnterior={{ atual: atual.riscoApartado, anterior: anterior.riscoApartado }}
+              valorAnterior={ant(atual.riscoApartado, anterior.riscoApartado)}
             />
           )}
           {atual.qtdApartados > 0 && <KpiCard titulo="Vencido da carteira apartada" valor={atual.vencidoApartado} formatar={formatarMoeda} formatoVariacao="numero" />}
